@@ -4,7 +4,7 @@
   "judge": {
     "url": "https://flashops.pcdoctor.ai/",
     "surface": "judge",
-    "release_dir": "releases/v14",
+    "release_dir": "releases/v15",
     "rollback_dir": "releases/v09",
     "service_active": true,
     "health": {"ok": true, "nexus_available": true},
@@ -37,7 +37,7 @@
   "production": {
     "url": "https://ralfi.pcdoctor.ai/",
     "surface": "production",
-    "release_dir": "releases/v13",
+    "release_dir": "releases/v14",
     "rollback_dir": "releases/v08",
     "service_active": true,
     "health": {"ok": true, "nexus_available": true},
@@ -92,6 +92,8 @@
     "public_nexus_visitor_quota": {"hour": 5, "day": 15},
     "public_nexus_global_quota": {"hour": 20, "day": 100},
     "quota_exhausted_ui": "login_cta_to_ralfi_production"
+    ,"nexus_memory_ui_auto_guard": true
+    ,"nexus_attachments_ui_auto_local": true
   },
   "tests": {
     "offline_unittest_count": 113,
