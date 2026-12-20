@@ -28,7 +28,8 @@ tenants = [dict(r) for r in con.execute("""
     FROM tenant_entitlements e
     JOIN tenants t ON t.tenant_id=e.tenant_id
     WHERE e.product_code IN ('second_brain','ralphi_ia')
-      AND e.plan_code <> 'trial'
+      AND e.plan_code NOT LIKE '%trial%'
+      AND t.kind <> 'guest'
       AND t.status='active'
 """)]
 owners = {}
@@ -92,7 +93,8 @@ def apply_snapshot(store: TenantStore, snapshot: dict[str, Any],
     grouped: dict[str, list[dict[str, Any]]] = {}
     for row in snapshot.get("tenants", []):
         tenant_id = str(row.get("tenant_id") or "").strip()
-        if tenant_id and tenant_id not in protected:
+        if (tenant_id and tenant_id not in protected
+                and str(row.get("kind") or "").lower() != "guest"):
             grouped.setdefault(tenant_id, []).append(row)
     owners = snapshot.get("owners") or {}
     counts = {"hub_tenants": len(grouped), "applied": 0, "skipped": 0, "errors": 0}
@@ -102,7 +104,8 @@ def apply_snapshot(store: TenantStore, snapshot: dict[str, Any],
         email = str(owner.get("email") or "").strip().lower()
         display_name = str(owner.get("display_name") or "").strip()[:120]
         tenant_name = str((rows[0].get("name") or display_name or email).strip())[:120]
-        if not entitlement or not email or not tenant_name:
+        if (not entitlement or not email or not tenant_name or
+                "trial" in str(entitlement.get("plan_code") or "").lower()):
             counts["skipped"] += 1
             continue
         status = STATUS_MAP.get(str(entitlement.get("status") or "").strip().lower())

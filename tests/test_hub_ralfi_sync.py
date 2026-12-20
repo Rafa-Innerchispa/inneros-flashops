@@ -36,6 +36,12 @@ class HubRalfiSyncTests(unittest.TestCase):
                     "plan_code": "internal", "status": "active",
                     "external_ref": "internal", "limits_json": "{}",
                 },
+                {
+                    "tenant_id": "guest_trial_1", "name": "Invitado", "kind": "guest",
+                    "entitlement_id": "ent_guest", "product_code": "ralphi_ia",
+                    "plan_code": "guest_trial", "status": "trial",
+                    "external_ref": "", "limits_json": "{}",
+                },
             ],
             "owners": {
                 "trial_buyer": {"email": "buyer@example.test", "display_name": "Buyer"},
