@@ -4,7 +4,7 @@
   "judge": {
     "url": "https://flashops.pcdoctor.ai/",
     "surface": "judge",
-    "release_dir": "releases/v15",
+    "release_dir": "releases/v17",
     "rollback_dir": "releases/v09",
     "service_active": true,
     "health": {"ok": true, "nexus_available": true},
@@ -37,7 +37,7 @@
   "production": {
     "url": "https://ralfi.pcdoctor.ai/",
     "surface": "production",
-    "release_dir": "releases/v14",
+    "release_dir": "releases/v16",
     "rollback_dir": "releases/v08",
     "service_active": true,
     "health": {"ok": true, "nexus_available": true},
@@ -96,7 +96,7 @@
     ,"nexus_attachments_ui_auto_local": true
   },
   "tests": {
-    "offline_unittest_count": 113,
+    "offline_unittest_count": 116,
     "offline_unittest_result": "OK",
     "node_check": "OK",
     "compileall": "OK",
@@ -109,6 +109,35 @@
     "friendly_app_name_visible": "InnerOS FlashOps Ralfi IA",
     "desktop_verified": true,
     "mobile_390x844_verified": true
+  },
+  "projects_and_context": {
+    "sqlite_store": "/home/rlopez/.local/state/inneros-ralfi-production/tenants.sqlite3",
+    "project_created_via_ui": true,
+    "chat_saved_under_project": true,
+    "chat_restored_after_reload": true,
+    "auto_resume_latest_conversation": true,
+    "production_history_sent_to_model": {"max_messages": 12, "max_chars": 8000},
+    "prompt_max_chars": 4000,
+    "max_output_tokens": 480
+  },
+  "multimodal": {
+    "production_images": true,
+    "production_video_max_seconds": 30,
+    "production_video_max_bytes": 26214400,
+    "vision_engine": "qwen2.5vl:7b on AMD Ollama CPU :11435",
+    "image_ui_upload_verified": true,
+    "image_model_answer_verified": true,
+    "video_ui_upload_verified": true,
+    "video_model_answer_verified": true,
+    "cloudflare_rule_skip_live_api_verified": true
+  },
+  "mcp": {
+    "flag_enabled": true,
+    "router_url": "http://127.0.0.1:8250/mcp",
+    "profile": "chatgpt_compact",
+    "google_admin_allowed": false,
+    "innerauth_admin_allowed": true,
+    "google_token_accepted_by_router": false
   },
   "git": {
     "main_merged": true,
