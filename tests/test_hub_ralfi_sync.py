@@ -48,6 +48,10 @@ class HubRalfiSyncTests(unittest.TestCase):
                 "trial_suspended": {"email": "suspended@example.test", "display_name": "Suspended"},
                 "innerchispa": {"email": "owner@innerchispa.test", "display_name": "Owner"},
             },
+            "staff": [
+                {"email": "installer@example.test", "display_name": "Installer"},
+                {"email": "suspended@example.test", "display_name": "Suspended"},
+            ],
         }
 
     def test_second_brain_is_preferred(self):
@@ -63,7 +67,8 @@ class HubRalfiSyncTests(unittest.TestCase):
                                                username=buyer_email)
         self.assertEqual(guest["role"], "guest")
         counts = apply_snapshot(self.store, self.snapshot(), protected={"innerchispa"})
-        self.assertEqual(counts, {"hub_tenants": 2, "applied": 2, "skipped": 0, "errors": 0})
+        self.assertEqual(counts, {"hub_tenants": 2, "applied": 2, "skipped": 0,
+                                   "errors": 0, "staff_ensured": 1})
         upgraded = self.store.resolve_login_user(provider="Google", email=buyer_email,
                                                   username=buyer_email)
         self.assertEqual((upgraded["role"], upgraded["tenant_id"]),
@@ -80,6 +85,12 @@ class HubRalfiSyncTests(unittest.TestCase):
         self.assertEqual(suspended["role"], "guest")
         self.assertNotEqual(suspended["tenant_id"], "trial_suspended")
         self.assertIsNone(self.store.get_entitlements("innerchispa"))
+        installer = self.store.resolve_login_user(
+            provider="Google", email="installer@example.test", username="installer@example.test")
+        self.assertEqual((installer["role"], installer["tenant_id"]),
+                         ("installer", "innerchispa"))
+        self.assertFalse(installer["memory_allowed"])
+        self.assertFalse(installer["mcp_allowed"])
 
         again = apply_snapshot(self.store, self.snapshot(), protected={"innerchispa"})
         self.assertEqual(again["applied"], 2)

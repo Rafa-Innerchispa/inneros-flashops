@@ -20,6 +20,11 @@ El sync usa `TenantStore.provision_second_brain_tenant(...)`, por lo que:
   (`expired` se registra como `cancelled`);
 - no expone ni guarda secretos, no cobra y no llama a Stripe.
 
+Además, los usuarios del Hub con rol global `installer` (sin `platform_owner`)
+se registran en el tenant `innerchispa` de Ralfi como `installer`. No reciben
+memoria privada ni MCP; solo archivos propios o asignados. El owner global
+existente no se sobrescribe.
+
 ## Despliegue
 
 - Worker: `scripts/hub_ralfi_sync.py`.

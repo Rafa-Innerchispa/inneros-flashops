@@ -44,8 +44,18 @@ for row in con.execute("""
     owners.setdefault(row["tenant_id"], {
         "email": row["email"], "display_name": row["display_name"]
     })
+staff = [dict(r) for r in con.execute("""
+    SELECT u.email,u.display_name
+    FROM platform_roles r JOIN users u ON u.user_id=r.user_id
+    WHERE r.role='installer' AND r.status='active'
+      AND NOT EXISTS (
+        SELECT 1 FROM platform_roles o
+        WHERE o.user_id=u.user_id AND o.role='platform_owner' AND o.status='active'
+      )
+    ORDER BY u.display_name
+""")]
 con.close()
-print(json.dumps({"tenants": tenants, "owners": owners}, ensure_ascii=False))
+print(json.dumps({"tenants": tenants, "owners": owners, "staff": staff}, ensure_ascii=False))
 '''
 
 STATUS_MAP = {
@@ -97,7 +107,8 @@ def apply_snapshot(store: TenantStore, snapshot: dict[str, Any],
                 and str(row.get("kind") or "").lower() != "guest"):
             grouped.setdefault(tenant_id, []).append(row)
     owners = snapshot.get("owners") or {}
-    counts = {"hub_tenants": len(grouped), "applied": 0, "skipped": 0, "errors": 0}
+    counts = {"hub_tenants": len(grouped), "applied": 0, "skipped": 0,
+              "errors": 0, "staff_ensured": 0}
     for tenant_id, rows in grouped.items():
         entitlement = _preferred_entitlement(rows)
         owner = owners.get(tenant_id) or {}
@@ -138,6 +149,24 @@ def apply_snapshot(store: TenantStore, snapshot: dict[str, Any],
             counts["applied"] += 1
         except ValueError:
             counts["errors"] += 1
+    for staff in snapshot.get("staff") or []:
+        email = str(staff.get("email") or "").strip().lower()
+        display_name = str(staff.get("display_name") or "").strip()[:120]
+        if not email or "@" not in email:
+            continue
+        existing = store.find_user(email)
+        if existing and existing.get("status") == "approved" and existing.get("role") in {
+            "admin", "tenant_admin", "employee", "installer"
+        }:
+            continue
+        username = email.split("@", 1)[0].strip().lower()[:128]
+        if not username:
+            continue
+        store.ensure_user(
+            "innerchispa", username, email=email,
+            display_name=display_name or username, role="installer", status="approved",
+        )
+        counts["staff_ensured"] += 1
     return counts
 
 
