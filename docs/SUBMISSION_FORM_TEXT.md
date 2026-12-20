@@ -18,9 +18,9 @@ results from estimates.
 
 ## 180-character project description
 
-> FlashOps turns live alerts into evidence-backed decisions and routes agent tasks local-first in a chat console, with human approval and a hard budget gate before cloud calls.
+> FlashOps turns live alerts into evidence-backed decisions and routes agent tasks local-first in a chat console, with human approval, Fireworks Nexus escalation and a budget gate.
 
-(174 characters.)
+(178 characters.)
 
 ## Team, track and tools
 
