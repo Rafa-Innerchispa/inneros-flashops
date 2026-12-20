@@ -19,7 +19,7 @@ _TOOL_RE = re.compile(
 _TOOL_FENCE_RE = re.compile(r"```(?:json)?\s*(\{.*?\})\s*```", re.DOTALL | re.IGNORECASE)
 
 
-def _parse_tool_call(text: str) -> tuple[str, dict[str, Any]] | None:
+def _parse_tool_call(text: str, allowed_names: set[str] | None = None) -> tuple[str, dict[str, Any]] | None:
     match = _TOOL_RE.search(text)
     payload_text = match.group(1) if match else None
     if payload_text is None:
@@ -30,6 +30,13 @@ def _parse_tool_call(text: str) -> tuple[str, dict[str, Any]] | None:
         stripped = (text or "").strip()
         if stripped.startswith("{") and stripped.endswith("}"):
             payload_text = stripped
+        elif allowed_names:
+            # Some local models answer with only the tool name when the prompt
+            # names it explicitly. Treat that as a zero-argument call only when
+            # the name is in the real allowlisted MCP catalog.
+            bare = stripped.strip("`").strip()
+            if bare in allowed_names:
+                return bare, {}
     if payload_text is None:
         return None
     try:
@@ -118,6 +125,7 @@ def run_turn(
     last_result: dict[str, Any] = {}
     seen_calls: set[str] = set()
     repeated_call = False
+    allowed_names = {str(tool.get("name") or "") for tool in tools if tool.get("name")}
     for step in range(max_steps):
         augmented_prompt = user_block + system_extra
         if step > 0 and tool_log:
@@ -140,7 +148,7 @@ def run_turn(
             allow_mcp=True,
         )
         text = str(last_result.get("text") or "")
-        parsed = _parse_tool_call(text)
+        parsed = _parse_tool_call(text, allowed_names)
         if not parsed:
             last_result["mcp_tool_calls"] = tool_log
             last_result["mcp_tools_available"] = len(tools)

@@ -19,6 +19,17 @@ class ToolCallParsingTests(unittest.TestCase):
     def test_rejects_non_tool_json(self):
         self.assertIsNone(ralfi_orchestrator._parse_tool_call('{"hello":"world"}'))
 
+    def test_bare_tool_name_only_allowed_when_in_catalog(self):
+        allowed = {"get_notion_status", "brightdata_status"}
+        self.assertEqual(
+            ralfi_orchestrator._parse_tool_call("`get_notion_status`", allowed),
+            ("get_notion_status", {}),
+        )
+        self.assertIsNone(
+            ralfi_orchestrator._parse_tool_call("list_mcp_tool_profiles", allowed)
+        )
+        self.assertIsNone(ralfi_orchestrator._parse_tool_call("get_notion_status"))
+
 
 if __name__ == "__main__":
     unittest.main()
