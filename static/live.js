@@ -25,6 +25,9 @@ const strings={
     session_required:"La sesión expiró. Recarga la página.",capacity:"La demo está ocupada. Prueba más tarde.",prompt_length:"La pregunta es demasiado larga.",
     model_not_allowed:"Ese modelo no está permitido.",nexus_model_unavailable:"Nexus no respondió o el modelo no está disponible para esta cuenta.",nexus_quota:"Se agotó el cupo gratuito de Nexus de esta demo. Inicia sesión en Ralfi IA para continuar con tu cuenta.",history_limit:"La conversación es demasiado larga; inicia una nueva.",history_fields:"Historial de conversación inválido.",
     private_context_requires_local_model:"La memoria autorizada y los archivos adjuntos solo se procesan con modelos locales. Cambia a un modelo local o desactiva la memoria.",
+    nexusMemoryOff:"Nexus no recibe memoria privada. Se desactivó Memoria InnerOS para esta consulta; si quieres incluirla, elige un modelo local.",
+    memoryLocalModel:"Memoria InnerOS activada. Se eligió Automático local para mantener tus datos en servidores privados.",
+    filesLocalModel:"Los archivos adjuntos solo se procesan con modelos locales. Se eligió Automático local.",
     copied:"Respuesta copiada.",micUnavailable:"La grabación no está disponible aquí. Usa HTTPS y un navegador actualizado.",
     micNotice:"Grabación local en tu navegador. El audio se envía a nuestro Whisper solo al detener.",listening:"Grabando… pulsa Detener cuando termines",
     noMic:"No se pudo usar el micrófono. Revisa el permiso del sitio.",draftReady:"Transcripción lista. Revisa el texto antes de consultar.",
@@ -38,6 +41,7 @@ const strings={
     inputNode:"Voz y texto",memoryNode:"Memoria InnerOS",checkNode:"Verificación",memoryLabel:"Memoria InnerOS",
     mcpLabel:"Herramientas InnerOS (MCP)",mcpOn:"MCP activo: correo, ops y capacidades autorizadas.",
     mcpLogin:"Inicia sesión para usar herramientas InnerOS.",mcpNeed:"Tu sesión no incluye permiso MCP.",
+    mcpDisabled:"Las herramientas InnerOS están desactivadas por configuración del servidor (MCP).",
     identityAnon:"Modo público: sin memoria ni identidad. Consultas generales con modelos locales.",identityLogin:"Entrar con InnerOS",
     identityReady:"Sesión InnerOS: {name}. Puedes marcar Memoria InnerOS para consultar contexto autorizado.",
     identityLoggedOut:"Sesión cerrada. La memoria privada quedó bloqueada.",identityUnavailable:"El acceso InnerOS no está disponible ahora. La consulta general sigue funcionando sin memoria.",
@@ -80,6 +84,9 @@ const strings={
     session_required:"Session expired. Reload this page.",capacity:"The demo is busy. Please try later.",prompt_length:"The question is too long.",
     model_not_allowed:"That model is not allowed.",nexus_model_unavailable:"Nexus did not respond or the model is unavailable for this account.",nexus_quota:"This free Nexus demo quota is exhausted. Sign in to Ralfi IA to continue with your account.",history_limit:"This conversation is too long; start a new one.",history_fields:"Invalid conversation history.",
     private_context_requires_local_model:"Authorized memory and attachments are processed only with local models. Switch to a local model or turn memory off.",
+    nexusMemoryOff:"Nexus never receives private memory. InnerOS memory was turned off for this request; choose a local model if you want to include it.",
+    memoryLocalModel:"InnerOS memory enabled. Local Auto was selected to keep your data on private servers.",
+    filesLocalModel:"Attachments are processed only with local models. Local Auto was selected.",
     copied:"Response copied.",micUnavailable:"Recording is unavailable here. Use HTTPS and a current browser.",
     micNotice:"Local browser recording. Audio goes to our Whisper only after you stop.",listening:"Recording… press Stop when done",
     noMic:"Microphone unavailable. Check this site's permission.",draftReady:"Transcript ready. Review before asking.",
@@ -93,6 +100,7 @@ const strings={
     inputNode:"Voice & text",memoryNode:"InnerOS memory",checkNode:"Validation",memoryLabel:"InnerOS memory",
     mcpLabel:"InnerOS tools (MCP)",mcpOn:"MCP enabled: mail, ops and authorized capabilities.",
     mcpLogin:"Sign in to use InnerOS tools.",mcpNeed:"Your session lacks MCP permission.",
+    mcpDisabled:"InnerOS tools are disabled by server configuration (MCP).",
     identityAnon:"Public mode: no memory or identity. General questions with local models.",identityLogin:"Sign in with InnerOS",
     identityReady:"InnerOS session: {name}. You may check InnerOS memory for authorized context.",
     identityLoggedOut:"Signed out. Private memory is locked again.",identityUnavailable:"InnerOS sign-in is unavailable now. General questions still work without memory.",
@@ -197,7 +205,12 @@ function renderModels(){
   $("settingsAutoVoice").checked=autoVoice;
   $("autoVoiceInline").checked=autoVoice;
 }
-function setModel(value){selectedModel=value;saveSettings();renderModels();}
+function setModel(value){
+  selectedModel=value;saveSettings();
+  if(isNexusSelected()&&$("useMemory").checked){$("useMemory").checked=false;note("nexusMemoryOff");}
+  if(isNexusSelected()&&attachments.length){selectedModel="auto";saveSettings();note("filesLocalModel");}
+  renderModels();
+}
 function setAutoVoice(value){autoVoice=!!value;saveSettings();$("settingsAutoVoice").checked=autoVoice;$("autoVoiceInline").checked=autoVoice;}
 function accessLocked(){return !!(capabilities.login_required&&!identity.authenticated);}
 function renderIdentity(){
@@ -227,7 +240,7 @@ function renderIdentity(){
     $("identityNote").textContent=identity.configured?t("identityAnon"):t("identityUnavailable");
   }
   $("useMemory").title=on?(user.memory_allowed?t("memoryOn"):t("memoryNeed")):t("memoryLogin");
-  $("useMcp").title=mcpOk?t("mcpOn"):t("mcpLogin");
+  $("useMcp").title=mcpOk?t("mcpOn"):(!on?t("mcpLogin"):t("mcpDisabled"));
   setBusy(busy);
   if(on&&capabilities.surface==="production")loadFiles();
   else renderFiles([]);
@@ -304,7 +317,9 @@ async function uploadFiles(fileList){
         headers:{"Content-Type":file.type||"application/octet-stream","X-File-Name":encodeURIComponent(file.name)},body:file});
       const data=await r.json();
       if(!r.ok){const e=new Error(data.error||"uploadError");e.code=data.error||"uploadError";throw e;}
-      attachments.push(data);renderAttachments();note("uploaded",file.name);
+      attachments.push(data);renderAttachments();
+      if(isNexusSelected()){selectedModel="auto";saveSettings();renderModels();note("filesLocalModel");}
+      else note("uploaded",file.name);
     }catch(e){
       const key=e.code&&strings[lang][e.code]?e.code:"uploadError";
       note(key,file.name);
@@ -608,7 +623,10 @@ document.querySelectorAll("[data-example]").forEach(button=>button.addEventListe
   $("prompt").value=examples[lang][button.dataset.example];updateCount();$("prompt").focus();
 }));
 $("language").addEventListener("click",()=>{lang=lang==="es"?"en":"es";setLanguage();});
-$("useMemory").addEventListener("change",()=>note($("useMemory").checked?"memoryOn":"memoryOff"));
+$("useMemory").addEventListener("change",()=>{
+  if($("useMemory").checked&&isNexusSelected()){selectedModel="auto";saveSettings();renderModels();note("memoryLocalModel");}
+  else note($("useMemory").checked?"memoryOn":"memoryOff");
+});
 $("newChat").addEventListener("click",resetConversation);
 $("logout").addEventListener("click",async()=>{
   if(!identity.authenticated)return;

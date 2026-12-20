@@ -16,6 +16,9 @@
 - **Privacidad de inferencia:** memoria autenticada y archivos adjuntos solo con
   modelos locales. Si el modelo es Nexus, el servidor rechaza esa combinación
   con `private_context_requires_local_model`. Nexus usa solo persona pública.
+- **UX de privacidad:** elegir Nexus con memoria marcada desactiva la memoria y
+  muestra aviso; activar memoria o adjuntar archivos con Nexus cambia a
+  Automático local. El bloqueo del servidor permanece como última defensa.
 - **Personalidad:** la sesión incluye `persona` (`id=ralphi-ia-v1`, `scope`,
   `owner_profile`, rasgos públicos). La capa privada del fundador se carga
   únicamente para admin en producción desde `RALFI_PERSONA_FILE` (0600) y

@@ -32,6 +32,11 @@
   visitante de jueces recibe un cupo básico de **5/h y 15/día**. Al agotarlo, la
   UI muestra un mensaje claro con botón **Iniciar sesión en Ralfi IA →** hacia
   producción. Suite offline **113 tests OK**.
+- **Memoria/archivos vs. Nexus en la UI:** si el usuario elige un modelo Nexus
+  con **Memoria InnerOS** marcada, la memoria se desactiva automáticamente y se
+  avisa; si activa memoria o adjunta archivos estando en Nexus, la UI cambia a
+  **Automático local**. Así una consulta Nexus general no queda bloqueada en
+  silencio y los datos privados permanecen en modelos locales.
 - **Estado DNS:** `ralfi.pcdoctor.ai` resolvió y cargó en Chrome; Cloudflare
   DoH devuelve los IPs del túnel. Algunos resolvers locales conservaron caché
   negativa; no se modificó DNS ni Cloudflare en esta iteración.
