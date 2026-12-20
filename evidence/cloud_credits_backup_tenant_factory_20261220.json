@@ -1,0 +1,55 @@
+{
+  "date_utc": "2026-12-20",
+  "aws": {
+    "account_id": "202111353246",
+    "account_name": "InnerChispa LLC",
+    "root_console_email": "rlopez@innerchispa.us",
+    "credits_total_available_usd": 300.0,
+    "credits_used_usd": 0.0,
+    "active_credits": [
+      {"name": "AWS Free Tier", "amount_usd": 100.0, "expires": "2027-11-26"},
+      {"name": "APN Exception 11-02-2026", "amount_usd": 200.0, "expires": "2027-05-31"}
+    ],
+    "coverage_observed": ["EC2", "S3", "Lambda", "DynamoDB", "RDS", "SageMaker", "Bedrock", "CloudFront", "Route 53", "Lightsail", "SQS", "SNS", "SES"],
+    "resources_created": 0,
+    "inferences": 0
+  },
+  "gcp": {
+    "account": "rafagye@gmail.com",
+    "billing_account": "012223-F33730-5CFC71",
+    "active_credits": 10,
+    "amount_each_usd": 10.0,
+    "total_available_usd": 100.0,
+    "credit_name": "Google Developer Program premium benefit - CREDIT_TYPE_MONTHLY",
+    "scope": "all Google Cloud Platform and Google Maps API",
+    "expired_welcome_credit_usd": 300.0,
+    "cli_authenticated_account_on_intel": "pcdoctorgye@gmail.com",
+    "cli_account_matches_credit_owner": false,
+    "resources_created": 0
+  },
+  "backup": {
+    "path": "/home/rlopez/.local/share/inneros-backup/snapshots/inneros-backup-20261220T172547Z.tar.gz.enc",
+    "bytes": 11344,
+    "sha256": "2f4d8f6636f85f294f2db19493a890f1cc042dd42a6149db8f45e3c023bc479a",
+    "encrypted": true,
+    "decrypt_and_list_verified": true,
+    "contents": ["tenants.sqlite3", "quota.sqlite3", "production.env", "persona.owner.json", "mcp_ralfi_profiles.json", "mcp_owner.key", "nexus.key"],
+    "cloud_replica_uploaded": false
+  },
+  "tenant_factory": {
+    "implemented": true,
+    "release": "releases/v22",
+    "rollback": "releases/v20",
+    "service_active": true,
+    "table_created": "tenant_entitlements",
+    "existing_tenants_preserved": 2,
+    "new_role": "tenant_admin",
+    "endpoint": "POST /api/admin/tenants",
+    "idempotent_by_external_ref": true,
+    "tenant_admin_default_model": "nexus-auto when Nexus is available",
+    "offline_tests": 120,
+    "commerce_entitlement_bridge": false,
+    "per_tenant_notion_connector": false,
+    "per_tenant_quota_enforcement": false
+  }
+}

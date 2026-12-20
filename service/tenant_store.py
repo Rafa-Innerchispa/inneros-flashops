@@ -90,9 +90,23 @@ CREATE TABLE IF NOT EXISTS file_assignments (
   created_at TEXT NOT NULL,
   PRIMARY KEY (file_id, tenant_id, username)
 );
+CREATE TABLE IF NOT EXISTS tenant_entitlements (
+  tenant_id TEXT PRIMARY KEY,
+  plan_id TEXT NOT NULL DEFAULT 'second_brain_standard',
+  status TEXT NOT NULL DEFAULT 'active',
+  nexus_monthly_limit INTEGER NOT NULL DEFAULT 500,
+  local_monthly_limit INTEGER NOT NULL DEFAULT 100,
+  storage_mb INTEGER NOT NULL DEFAULT 1024,
+  features_json TEXT NOT NULL DEFAULT '{}',
+  external_ref TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_entitlements_external_ref
+  ON tenant_entitlements(external_ref);
 """
 
-ROLES = {"admin", "employee", "guest"}
+ROLES = {"admin", "tenant_admin", "employee", "guest"}
 
 
 def _utc() -> str:
@@ -105,6 +119,31 @@ def _truthy(name: str) -> bool:
 
 def _csv(name: str) -> set[str]:
     return {part.strip().lower() for part in os.getenv(name, "").split(",") if part.strip()}
+
+
+def _int_env(name: str, default: int) -> int:
+    try:
+        return max(0, int(os.getenv(name, str(default))))
+    except (TypeError, ValueError):
+        return default
+
+
+def _default_second_brain_entitlements() -> dict[str, Any]:
+    """Provisional safety caps; commercial plan values remain owner-configurable."""
+    return {
+        "plan_id": os.getenv("RALFI_SB_DEFAULT_PLAN", "second_brain_standard").strip()[:64]
+        or "second_brain_standard",
+        "status": "active",
+        "nexus_monthly_limit": _int_env("RALFI_SB_NEXUS_MONTHLY_LIMIT", 500),
+        "local_monthly_limit": _int_env("RALFI_SB_LOCAL_MONTHLY_LIMIT", 100),
+        "storage_mb": _int_env("RALFI_SB_STORAGE_MB", 1024),
+        "features": {
+            "projects": True,
+            "files": True,
+            "notion_connector": False,
+            "video_local": False,
+        },
+    }
 
 
 def _meta(row: sqlite3.Row | dict[str, Any]) -> dict[str, Any]:
@@ -255,9 +294,162 @@ class TenantStore:
         with closing(sqlite3.connect(str(self.path), timeout=5)) as conn:
             conn.row_factory = sqlite3.Row
             rows = conn.execute(
-                "SELECT tenant_id, name, kind, created_at FROM tenants ORDER BY tenant_id"
+                """SELECT t.tenant_id, t.name, t.kind, t.created_at,
+                          e.plan_id, e.status AS entitlement_status,
+                          e.nexus_monthly_limit, e.local_monthly_limit,
+                          e.storage_mb, e.external_ref
+                   FROM tenants t
+                   LEFT JOIN tenant_entitlements e ON e.tenant_id=t.tenant_id
+                   ORDER BY t.tenant_id"""
             ).fetchall()
         return [dict(row) for row in rows]
+
+    def get_entitlements(self, tenant_id: str) -> dict[str, Any] | None:
+        tenant_id = (tenant_id or "").strip()[:64]
+        if not tenant_id:
+            return None
+        with closing(sqlite3.connect(str(self.path), timeout=5)) as conn:
+            conn.row_factory = sqlite3.Row
+            row = conn.execute(
+                """SELECT tenant_id, plan_id, status, nexus_monthly_limit,
+                          local_monthly_limit, storage_mb, features_json,
+                          external_ref, created_at, updated_at
+                   FROM tenant_entitlements WHERE tenant_id=?""",
+                (tenant_id,),
+            ).fetchone()
+        if not row:
+            return None
+        result = dict(row)
+        try:
+            result["features"] = json.loads(result.pop("features_json") or "{}")
+        except (TypeError, json.JSONDecodeError):
+            result["features"] = {}
+        return result
+
+    def set_tenant_entitlements(
+        self,
+        tenant_id: str,
+        *,
+        plan_id: str | None = None,
+        status: str = "active",
+        nexus_monthly_limit: int | None = None,
+        local_monthly_limit: int | None = None,
+        storage_mb: int | None = None,
+        features: dict[str, Any] | None = None,
+        external_ref: str = "",
+    ) -> dict[str, Any]:
+        tenant_id = (tenant_id or "").strip()[:64]
+        if not tenant_id:
+            raise ValueError("tenant_id")
+        self.ensure_tenant(tenant_id)
+        defaults = _default_second_brain_entitlements()
+        existing = self.get_entitlements(tenant_id) or {}
+        now = _utc()
+        status = status if status in {"active", "pending", "suspended", "cancelled"} else "active"
+        values = {
+            "plan_id": (plan_id or existing.get("plan_id") or defaults["plan_id"]).strip()[:64]
+            or defaults["plan_id"],
+            "status": status,
+            "nexus_monthly_limit": int(existing.get("nexus_monthly_limit", defaults["nexus_monthly_limit"]))
+            if nexus_monthly_limit is None else max(0, int(nexus_monthly_limit)),
+            "local_monthly_limit": int(existing.get("local_monthly_limit", defaults["local_monthly_limit"]))
+            if local_monthly_limit is None else max(0, int(local_monthly_limit)),
+            "storage_mb": int(existing.get("storage_mb", defaults["storage_mb"]))
+            if storage_mb is None else max(0, int(storage_mb)),
+            "features_json": json.dumps(
+                features if isinstance(features, dict) else existing.get("features", defaults["features"]),
+                ensure_ascii=False, sort_keys=True,
+            ),
+            "external_ref": (external_ref or "").strip()[:128],
+        }
+        with closing(sqlite3.connect(str(self.path), timeout=5)) as conn:
+            conn.execute(
+                """INSERT INTO tenant_entitlements
+                   (tenant_id, plan_id, status, nexus_monthly_limit, local_monthly_limit,
+                    storage_mb, features_json, external_ref, created_at, updated_at)
+                   VALUES (?,?,?,?,?,?,?,?,?,?)
+                   ON CONFLICT(tenant_id) DO UPDATE SET
+                     plan_id=excluded.plan_id, status=excluded.status,
+                     nexus_monthly_limit=excluded.nexus_monthly_limit,
+                     local_monthly_limit=excluded.local_monthly_limit,
+                     storage_mb=excluded.storage_mb, features_json=excluded.features_json,
+                     external_ref=CASE WHEN excluded.external_ref<>'' THEN excluded.external_ref ELSE tenant_entitlements.external_ref END,
+                     updated_at=excluded.updated_at""",
+                (tenant_id, values["plan_id"], values["status"], values["nexus_monthly_limit"],
+                 values["local_monthly_limit"], values["storage_mb"], values["features_json"],
+                 values["external_ref"], now, now),
+            )
+            conn.commit()
+        return self.get_entitlements(tenant_id) or {}
+
+    def find_tenant_by_external_ref(self, external_ref: str) -> dict[str, Any] | None:
+        ref = (external_ref or "").strip()[:128]
+        if not ref:
+            return None
+        with closing(sqlite3.connect(str(self.path), timeout=5)) as conn:
+            conn.row_factory = sqlite3.Row
+            row = conn.execute(
+                "SELECT tenant_id FROM tenant_entitlements WHERE external_ref=? LIMIT 1",
+                (ref,),
+            ).fetchone()
+        return {"tenant_id": row["tenant_id"]} if row else None
+
+    def provision_second_brain_tenant(
+        self,
+        *,
+        name: str,
+        owner_email: str,
+        owner_name: str = "",
+        tenant_id: str = "",
+        plan_id: str | None = None,
+        nexus_monthly_limit: int | None = None,
+        local_monthly_limit: int | None = None,
+        storage_mb: int | None = None,
+        features: dict[str, Any] | None = None,
+        external_ref: str = "",
+    ) -> dict[str, Any]:
+        """Idempotently provision an isolated Second Brain tenant and its first owner."""
+        name = (name or "").strip()[:120]
+        email = (owner_email or "").strip().lower()[:200]
+        if not name:
+            raise ValueError("tenant_name")
+        if not email or "@" not in email or email.startswith("@") or email.endswith("@"):
+            raise ValueError("owner_email")
+        ref = (external_ref or "").strip()[:128]
+        existing_ref = self.find_tenant_by_external_ref(ref) if ref else None
+        tid = (tenant_id or (existing_ref or {}).get("tenant_id") or "").strip().lower()
+        if not tid:
+            tid = "sb_" + secrets.token_hex(8)
+        if len(tid) < 2 or len(tid) > 64 or any(ch not in "abcdefghijklmnopqrstuvwxyz0123456789_-" for ch in tid):
+            raise ValueError("tenant_id")
+        username = email.split("@", 1)[0].strip().lower()[:128]
+        self.ensure_tenant(tid, name, "company")
+        self.ensure_user(
+            tid, username, email=email, display_name=(owner_name or name)[:120],
+            role="tenant_admin", status="approved",
+        )
+        entitlements = self.set_tenant_entitlements(
+            tid, plan_id=plan_id, status="active",
+            nexus_monthly_limit=nexus_monthly_limit,
+            local_monthly_limit=local_monthly_limit,
+            storage_mb=storage_mb, features=features, external_ref=ref,
+        )
+        return {
+            "tenant": {
+                "tenant_id": tid,
+                "name": name,
+                "kind": "company",
+            },
+            "owner": {
+                "tenant_id": tid,
+                "username": username,
+                "email": email,
+                "display_name": (owner_name or name)[:120],
+                "role": "tenant_admin",
+                "status": "approved",
+            },
+            "entitlements": entitlements,
+        }
 
     def resolve_login_user(
         self,
@@ -296,17 +488,18 @@ class TenantStore:
             }
 
         existing = self.find_user(email) or self.find_user(username)
-        if existing and existing.get("status") == "approved" and existing.get("role") == "employee":
+        if existing and existing.get("status") == "approved" and existing.get("role") in {"employee", "tenant_admin"}:
             return {
                 "username": existing["username"],
                 "name": existing.get("display_name") or existing["username"],
                 "email": existing.get("email") or email,
                 "provider": provider,
-                "role": "employee",
+                "role": existing["role"],
                 "tenant_id": existing["tenant_id"],
                 "is_admin": False,
                 "memory_allowed": False,
                 "mcp_allowed": False,
+                "entitlements": self.get_entitlements(existing["tenant_id"]),
             }
 
         identity_key = email or username or subject

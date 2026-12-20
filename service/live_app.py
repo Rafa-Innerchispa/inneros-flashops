@@ -235,7 +235,11 @@ def public_models(user=None):
 
 
 def default_model(user=None):
-    if nexus_available() and (user is None or user.get("is_admin")):
+    if nexus_available() and (
+        user is None
+        or user.get("is_admin")
+        or user.get("role") == "tenant_admin"
+    ):
         return "nexus-auto"
     return "auto"
 
@@ -1075,6 +1079,7 @@ class Handler(StaticHandler):
             "/api/live/files",
             "/api/live/conversations",
             "/api/live/projects",
+            "/api/admin/tenants",
             "/api/admin/users",
             "/api/admin/files/assign",
             "/api/auth/logout",
@@ -1128,13 +1133,46 @@ class Handler(StaticHandler):
                 audio = bridge_request("/speak", data=json.dumps(body).encode())
                 self.respond(200, audio, "audio/wav")
                 return
-            if path in ("/api/admin/users", "/api/admin/files/assign"):
+            if path in ("/api/admin/tenants", "/api/admin/users", "/api/admin/files/assign"):
                 if not is_production() or not self.server.manager.tenants:
                     raise Denied(404, "not_found")
                 if not profile or not profile["user"].get("is_admin"):
                     raise Denied(403, "admin_required")
                 if not isinstance(body, dict):
                     raise Denied(400, "fields")
+                if path == "/api/admin/tenants":
+                    allowed = {
+                        "name", "owner_email", "owner_name", "tenant_id", "plan_id",
+                        "nexus_monthly_limit", "local_monthly_limit", "storage_mb",
+                        "features", "external_ref",
+                    }
+                    if set(body) - allowed:
+                        raise Denied(400, "fields")
+                    limits = {}
+                    for key in ("nexus_monthly_limit", "local_monthly_limit", "storage_mb"):
+                        if key in body:
+                            value = body[key]
+                            if isinstance(value, bool) or not isinstance(value, int) or value < 0 or value > 10_000_000:
+                                raise Denied(400, key)
+                            limits[key] = value
+                    features = body.get("features")
+                    if features is not None and not isinstance(features, dict):
+                        raise Denied(400, "features")
+                    try:
+                        provisioned = self.server.manager.tenants.provision_second_brain_tenant(
+                            name=str(body.get("name") or ""),
+                            owner_email=str(body.get("owner_email") or ""),
+                            owner_name=str(body.get("owner_name") or ""),
+                            tenant_id=str(body.get("tenant_id") or ""),
+                            plan_id=str(body["plan_id"]) if body.get("plan_id") else None,
+                            external_ref=str(body.get("external_ref") or ""),
+                            features=features,
+                            **limits,
+                        )
+                    except ValueError as exc:
+                        raise Denied(400, str(exc)) from exc
+                    self.json(201, provisioned)
+                    return
                 if path == "/api/admin/users":
                     if set(body) - {"tenant_id", "username", "email", "display_name", "status"}:
                         raise Denied(400, "fields")

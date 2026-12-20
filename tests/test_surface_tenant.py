@@ -102,6 +102,59 @@ class TenantStoreTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 store.create_conversation("isckcon", "equipo1", project_id="proj_missing")
 
+    def test_second_brain_tenant_factory_is_idempotent_and_isolated(self):
+        env = {
+            "RALFI_ADMIN_EMAILS": "admin@example.test",
+            "RALFI_ADMIN_USERNAMES": "admin",
+            "RALFI_ADMIN_TENANT": "innerchispa",
+        }
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.dict(os.environ, env, clear=False):
+            store = TenantStore(Path(tmp) / "t.db")
+            first = store.provision_second_brain_tenant(
+                name="Acme Second Brain",
+                owner_email="owner@acme.test",
+                owner_name="Owner Acme",
+                tenant_id="acme-sb",
+                plan_id="second_brain_team",
+                nexus_monthly_limit=1500,
+                local_monthly_limit=300,
+                storage_mb=5120,
+                external_ref="commerce:sub_123",
+            )
+            self.assertEqual(first["tenant"]["tenant_id"], "acme-sb")
+            self.assertEqual(first["owner"]["role"], "tenant_admin")
+            self.assertEqual(first["entitlements"]["plan_id"], "second_brain_team")
+            self.assertEqual(first["entitlements"]["nexus_monthly_limit"], 1500)
+
+            again = store.provision_second_brain_tenant(
+                name="Acme Second Brain",
+                owner_email="owner@acme.test",
+                external_ref="commerce:sub_123",
+            )
+            self.assertEqual(again["tenant"]["tenant_id"], "acme-sb")
+            self.assertEqual(len([t for t in store.list_tenants() if t["tenant_id"] == "acme-sb"]), 1)
+
+            owner = store.resolve_login_user(
+                provider="Google", email="owner@acme.test", username="owner@acme.test"
+            )
+            self.assertEqual(owner["role"], "tenant_admin")
+            self.assertEqual(owner["tenant_id"], "acme-sb")
+            self.assertFalse(owner["is_admin"])
+            self.assertFalse(owner["mcp_allowed"])
+            self.assertEqual(owner["entitlements"]["nexus_monthly_limit"], 1500)
+
+            outsider = store.resolve_login_user(
+                provider="Google", email="outsider@example.test", username="outsider@example.test"
+            )
+            self.assertEqual(outsider["role"], "guest")
+            self.assertNotEqual(outsider["tenant_id"], "acme-sb")
+
+            admin = store.resolve_login_user(
+                provider="Google", email="admin@example.test", username="admin"
+            )
+            self.assertTrue(admin["is_admin"])
+            self.assertEqual(admin["tenant_id"], "innerchispa")
+
     def test_media_extensions_are_production_only(self):
         self.assertIn(".png", live_app.PRODUCTION_FILE_EXTENSIONS)
         self.assertIn(".mp4", live_app.PRODUCTION_FILE_EXTENSIONS)
@@ -229,6 +282,10 @@ class NexusCatalogTests(unittest.TestCase):
             self.assertNotIn("accounts/fireworks/models/glm-5p3-flash", employee_ids)
             self.assertEqual(live_app.default_model(None), "nexus-auto")
             self.assertEqual(live_app.default_model({"is_admin": True}), "nexus-auto")
+            self.assertEqual(
+                live_app.default_model({"is_admin": False, "role": "tenant_admin"}),
+                "nexus-auto",
+            )
             self.assertEqual(live_app.default_model({"is_admin": False}), "auto")
 
     def test_inneros_identity_fallback_never_grants_admin(self):
