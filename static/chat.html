@@ -9,8 +9,14 @@
         --local:#2dd4bf;--nexus:#a78bfa;--ok:#34d399;--warn:#fbbf24;--bad:#fb7185;--accent:#60a5fa}
   *{box-sizing:border-box;margin:0}
   html,body{min-height:100%}
-  body{background:radial-gradient(900px 500px at 10% -10%,#12203b 0,#060911 55%),radial-gradient(800px 500px at 100% 0,#1b1235 0,transparent 55%);
+  body{position:relative;overflow-x:hidden;background:radial-gradient(900px 500px at 10% -10%,#12203b 0,#060911 55%),radial-gradient(800px 500px at 100% 0,#1b1235 0,transparent 55%);
        color:var(--txt);font:14px/1.55 "Segoe UI",system-ui,-apple-system,sans-serif;padding:20px;min-height:100vh}
+  body::before,body::after{content:"";position:fixed;z-index:-1;border-radius:50%;filter:blur(18px);pointer-events:none;opacity:.6}
+  body::before{width:520px;height:520px;left:-170px;top:-190px;background:radial-gradient(circle,#2dd4bf55,transparent 65%);animation:drift1 16s ease-in-out infinite alternate}
+  body::after{width:620px;height:620px;right:-220px;top:-130px;background:radial-gradient(circle,#a78bfa55,transparent 65%);animation:drift2 18s ease-in-out infinite alternate}
+  @keyframes drift1{to{transform:translate(80px,50px) scale(1.1)}}
+  @keyframes drift2{to{transform:translate(-70px,70px) scale(1.08)}}
+  @media(prefers-reduced-motion:reduce){body::before,body::after{animation:none}.msg{animation:none}}
   a{color:inherit;text-decoration:none}
   .topbar{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;max-width:1240px;margin:0 auto 18px}
   .brand{display:flex;align-items:center;gap:10px}
@@ -25,15 +31,22 @@
   .hero h2{font-size:clamp(22px,3vw,32px);letter-spacing:-.8px;line-height:1.15}
   .hero h2 span{background:linear-gradient(90deg,var(--local),var(--accent),var(--nexus));-webkit-background-clip:text;background-clip:text;color:transparent}
   .hero p{color:var(--dim);margin-top:6px;max-width:760px}
+  .hero-badges{display:flex;gap:7px;flex-wrap:wrap;margin-top:11px}
+  .hero-badges span{font-size:11px;letter-spacing:.04em;color:#a9bde0;border:1px solid #223556;background:#0b1424aa;border-radius:999px;padding:4px 9px}
+  .hero-badges span:first-child{color:var(--local);border-color:#1d4f53}
+  .hero-badges span:nth-child(2){color:var(--nexus);border-color:#463378}
   .layout{max-width:1240px;margin:0 auto;display:grid;grid-template-columns:minmax(0,1fr) 350px;gap:14px;align-items:start}
   @media(max-width:980px){.layout{grid-template-columns:1fr}}
-  .card{background:linear-gradient(180deg,#0e1729f2,#0b1323f2);border:1px solid var(--line);border-radius:16px;box-shadow:0 18px 50px #00000033}
-  .chat-card{min-height:640px;display:flex;flex-direction:column;overflow:hidden}
+  .card{background:linear-gradient(180deg,#0e1729f2,#0b1323f2);border:1px solid var(--line);border-radius:16px;box-shadow:0 18px 50px #00000033,inset 0 1px 0 #ffffff08;backdrop-filter:blur(14px)}
+  .chat-card{position:relative;min-height:640px;display:flex;flex-direction:column;overflow:hidden}
+  .chat-card::before{content:"";position:absolute;inset:0;border-radius:16px;padding:1px;background:linear-gradient(135deg,#2dd4bf66,#60a5fa33,#a78bfa66);-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude;pointer-events:none;opacity:.75}
   .chat-head{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;padding:13px 16px;border-bottom:1px solid var(--line);background:#0b1324cc}
   .chat-head h3{font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:var(--dim)}
   .pill{font-size:11.5px;padding:4px 9px;border-radius:999px;border:1px solid var(--line);color:var(--dim);background:#0a1120}
   .pill b{color:var(--txt)}
   .messages{padding:16px;display:flex;flex-direction:column;gap:12px;overflow-y:auto;max-height:62vh;min-height:420px;scroll-behavior:smooth}
+  .messages::-webkit-scrollbar{width:5px}
+  .messages::-webkit-scrollbar-thumb{background:#243b60;border-radius:4px}
   .msg{max-width:88%;padding:11px 13px;border-radius:14px;border:1px solid var(--line);animation:pop .18s ease-out;white-space:pre-wrap;word-break:break-word}
   @keyframes pop{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:none}}
   .msg.user{align-self:flex-end;background:linear-gradient(135deg,#18335c,#152447);border-color:#2f4f80;border-bottom-right-radius:5px}
@@ -95,6 +108,7 @@
 <section class="hero">
   <h2>Pregunta. El <span>queue local</span> decide. Tú ves el costo.</h2>
   <p>Cada mensaje es una tarea real: se encola en SQLite, se reclama con un lease, se ejecuta primero en tu modelo local y solo puede salir a Nexus si tú lo autorizas y el presupuesto lo permite.</p>
+  <div class="hero-badges"><span>AMD Qwen3-Coder-30B</span><span>Fireworks Nexus Auto</span><span>SQLite lease + recovery</span><span>Human approval</span></div>
 </section>
 
 <div class="layout">
