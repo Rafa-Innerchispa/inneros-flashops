@@ -1,4 +1,9 @@
-# Public product experience and private operator workspace
+# Public product experience and private operator workspace — v0.4 archive
+
+**Superseded entry behavior:** v0.5 now serves real local-model questions at
+the public root. The read-only experience described below is preserved at
+`/evidence`; the old cloud deployment remains a rollback artifact. See
+[LIVE_WORKSPACE.md](LIVE_WORKSPACE.md) for current scope and availability.
 
 ## Two surfaces, two trust boundaries
 

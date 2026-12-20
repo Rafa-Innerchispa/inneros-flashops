@@ -5,7 +5,7 @@
 | Capability | Status | Evidence |
 |---|---|---|
 | Working end-to-end incident demo | Ready for controlled demo | Real AMD telemetry, local Qwen3 correlation, human approval, verified remediation receipts |
-| Local-first task router | Ready for controlled demo | SQLite queue/leases/recovery/budget guard, 57 tests, live AMD `/chat` |
+| Local-first task router | Ready for controlled demo | SQLite queue/leases/recovery/budget guard, 71 tests, live AMD `/chat` |
 | Chat Ops front-end | Ready for controlled demo | Animated `/chat` with voice, local Qwen3 turn 0.10–0.15 s in the new UI, Nexus fail-closed, savings panel |
 | OIDC/Google gate for shared use | Implemented; owner config pending | Signed session/state, verified-email allowlist, API denial and cross-origin POST tests |
 | Fireworks Nexus Auto lane | Implemented; blocked on host until key/owner gate | 15 Dec direct open-model runs; 19/20 Dec fail-closed behavior; support billing clarification |

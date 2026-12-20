@@ -195,7 +195,8 @@ class IncidentServerGateTests(unittest.TestCase):
         conn.putheader("Content-Type", "application/json")
         conn.putheader("Content-Length", str(srv.MAX_BODY_BYTES + 1))
         conn.endheaders()
-        conn.send(b"{}")
+        # Invalid size must be rejected from headers alone, before upload.
+        # Sending after rejection races the early close on Windows sockets.
         resp = conn.getresponse()
         body = resp.read()
         conn.close()

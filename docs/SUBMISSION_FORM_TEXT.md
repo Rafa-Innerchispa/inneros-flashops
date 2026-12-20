@@ -1,5 +1,15 @@
 # Submission form texts
 
+## v0.5 owner review update — not sent
+
+The default URL `https://flashops.pcdoctor.ai/` now accepts a live question
+and generates a fresh answer using local AMD Qwen through an isolated Intel
+web gateway. The atom reflects actual task state. Public browser smoke:
+128 output tokens, 1.946 s inference, 65.8 tok/s, zero cloud calls. This is
+not a replay; the previous replay is at `/evidence`. It is a bounded local
+inference demo, not private InnerOS tools, migrated Ralphi memory, SSO or
+automatic Nexus failover. See `LIVE_WORKSPACE.md` before editing the form.
+
 Official requirements reviewed on 2026-12-20: one entry per project; public
 GitHub repository link; optional live URL; team/track/tools; one human demo
 video ≤5 min (aim 4); per-builder Nexus Account ID + usage note; two Nexus

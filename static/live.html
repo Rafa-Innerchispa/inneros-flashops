@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#090b12">
+<meta name="description" content="Pregunta a Qwen local en tiempo real con InnerOS FlashOps.">
+<title>InnerOS FlashOps — En vivo</title>
+<link rel="stylesheet" href="/live.css">
+</head>
+<body>
+<header>
+  <a class="brand" href="/"><span class="brand-mark" aria-hidden="true"></span>inneros <b>FlashOps</b></a>
+  <nav aria-label="Navegación"><a href="/evidence" data-t="evidence">Evidencia</a><button id="language" type="button">EN</button></nav>
+</header>
+<main>
+  <section class="intro" aria-labelledby="title">
+    <div class="atom" id="atom" aria-hidden="true">
+      <div class="aura"></div><div class="core"></div>
+      <div class="orbit o1"><i></i></div><div class="orbit o2"><i></i></div><div class="orbit o3"><i></i></div>
+      <span class="node-label input-node" data-t="inputNode">Entrada</span><span class="node-label model-node">Qwen local</span><span class="node-label validation-node" data-t="checkNode">Verificación</span>
+    </div>
+    <div class="identity"><span class="signal"></span><span data-t="localIdentity">IA LOCAL · CONSULTA REAL</span></div>
+    <h1 id="title" data-t="title">¿Qué <em>resolvemos</em> hoy?</h1>
+    <p class="lead" data-t="lead">Escribe una pregunta. Qwen responde desde nuestros servidores.</p>
+  </section>
+
+  <section class="workspace" aria-label="Consulta en vivo">
+    <form id="askForm">
+      <label class="sr-only" for="prompt" data-t="promptLabel">Tu pregunta</label>
+      <textarea id="prompt" name="prompt" maxlength="1000" rows="2" placeholder="Cuéntame qué necesitas resolver…" required></textarea>
+      <div class="composer-actions">
+        <div class="input-tools"><button type="button" id="mic" title="Dictar una pregunta" aria-label="Dictar una pregunta">Voz</button><span id="count">0 / 1000</span></div>
+        <button class="submit" id="submit" type="submit"><span data-t="ask">Consultar</span><span aria-hidden="true">↗</span></button>
+      </div>
+    </form>
+    <div class="suggestions" id="suggestions">
+      <button type="button" data-example="alert" data-t="exampleAlert">Entender una alerta</button>
+      <button type="button" data-example="plan" data-t="examplePlan">Preparar un plan</button>
+      <button type="button" data-example="explain" data-t="exampleExplain">Explicar algo difícil</button>
+    </div>
+    <div class="status-line" aria-live="polite"><span class="status-light" id="statusLight"></span><span id="status" data-t="connecting">Conectando con el espacio local…</span><span id="elapsed"></span></div>
+
+    <article class="answer" id="answer" hidden aria-labelledby="answerTitle">
+      <div class="answer-head"><h2 id="answerTitle" data-t="answer">Respuesta local</h2><span id="resultBadge"></span></div>
+      <p class="response-text" id="response"></p>
+      <p class="truncated" id="truncated" hidden data-t="truncated">Respuesta limitada para proteger los recursos de esta demo pública.</p>
+      <div class="answer-actions"><button type="button" id="read" data-t="read">Escuchar respuesta</button><button type="button" id="copy" data-t="copy">Copiar</button></div>
+      <details id="trace"><summary data-t="trace">Ver ejecución y medidas reales</summary><ol id="events"></ol><div class="measurements" id="measurements"></div><p class="trace-note" data-t="traceNote">Medido en esta consulta. No es una reproducción ni una garantía de rendimiento. El gasto de proveedor local excluye energía, hardware y operación.</p></details>
+    </article>
+    <p class="privacy" data-t="privacy">No pegues secretos ni datos personales. Consulta pública acotada: sin acceso a archivos, memoria de clientes ni ejecución de comandos. Nube y cobros externos desactivados. Respuesta retenida en memoria hasta 10 minutos.</p>
+    <p class="voice-note" id="voiceNote" hidden></p>
+  </section>
+</main>
+<footer><span>InnerChispa LLC · Fireworks Buildathon 2026</span><a href="https://github.com/Rafa-Innerchispa/inneros-flashops" target="_blank" rel="noopener" data-t="source">Código y límites ↗</a></footer>
+<script src="/live.js"></script>
+</body>
+</html>

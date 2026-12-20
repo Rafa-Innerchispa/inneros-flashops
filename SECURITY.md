@@ -2,6 +2,14 @@
 
 ## Scope
 
+**v0.5 live deployment:** `service.live_app` adds bounded anonymous local
+inference on the public root. It has no private tools, files, customer memory,
+provider keys or paid fallback. Visitor tasks are session-isolated and expire
+from RAM; only aggregate quotas persist. Limits: one concurrent request,
+240 output tokens, 3/IP/minute, 20/hour and 100/day globally. See
+[current live boundaries](docs/LIVE_WORKSPACE.md).
+The original read-only surface below remains at `/evidence`.
+
 **v0.4 public deployment:** The published product experience is a separate
 read-only process (`service.showcase`), not the operational server below.
 It has no inference keys, task database, chat/voice API or host-mutation
