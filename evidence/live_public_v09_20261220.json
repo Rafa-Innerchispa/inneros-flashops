@@ -60,9 +60,17 @@
       "page_loaded_in_chrome": true,
       "inneros_login_button_visible": true,
       "google_login_button_visible": true,
-      "input_disabled_until_login": true
+      "input_disabled_until_login": true,
+      "google_oauth_redirect_uri_saved": true,
+      "google_login_real_admin_verified": true,
+      "google_login_landed_on_production": true,
+      "google_login_identity": "Admin",
+      "google_login_tenant": "innerchispa",
+      "google_login_default_model": "nexus-auto",
+      "google_login_owner_persona_visible": true,
+      "google_login_redirect_uri_mismatch": false
     },
-    "manual_login_with_real_accounts": "pending_owner_acceptance"
+    "manual_login_with_real_accounts": "google_admin_verified_second_account_optional"
   },
   "persona": {
     "id": "ralphi-ia-v1",
@@ -92,8 +100,24 @@
     "compileall": "OK",
     "git_diff_check": "OK"
   },
+  "innerauth": {
+    "service_active": true,
+    "premium_ui_deployed": true,
+    "raw_client_id_hidden": true,
+    "friendly_app_name_visible": "InnerOS FlashOps Ralfi IA",
+    "desktop_verified": true,
+    "mobile_390x844_verified": true
+  },
+  "git": {
+    "main_merged": true,
+    "main_commit": "8aa57724d40ef5cebef36b2cb48c33a59d400c6e",
+    "branch_pushed": "codex/ralfi-production",
+    "github_actions_run": 50637999138,
+    "github_actions_result": "success",
+    "python_versions": ["3.10", "3.12"]
+  },
   "pending": [
-    "Rafael must complete manual login with a real InnerOS or Google admin account and visually confirm the 33-model selector and owner persona badge.",
+    "Google admin login was verified with one admin account; validating the second admin account remains optional.",
     "Physical microphone permission and human speech remain a manual browser acceptance test.",
     "Fireworks buildathon form remains a draft; Rafael must review it and record the human video before any submission.",
     "Do not mark the project ready to submit or press Submit without explicit owner authorization."
