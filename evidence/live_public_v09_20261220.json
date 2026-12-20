@@ -1,0 +1,97 @@
+{
+  "date_utc": "2026-12-20",
+  "product_version": "v0.9",
+  "judge": {
+    "url": "https://flashops.pcdoctor.ai/",
+    "surface": "judge",
+    "release_dir": "releases/v12",
+    "rollback_dir": "releases/v09",
+    "service_active": true,
+    "health": {"ok": true, "nexus_available": true},
+    "default_model": "nexus-auto",
+    "nexus_available": true,
+    "session_models": ["auto", "qwen3-coder-30b", "qwen2.5-coder-7b", "nexus-auto"],
+    "persona": {"id": "ralphi-ia-v1", "scope": "public", "owner_profile": false},
+    "nexus_real_call": {
+      "model_id": "nexus-auto",
+      "served_model": "deepseek-v4p1-flash-1214-ultrafast",
+      "route": "nexus",
+      "status": "completed",
+      "tokens_out": 141,
+      "latency_ms": 1161,
+      "provider_calls_cloud": 1,
+      "provider_spend_usd": 0.000384,
+      "response_used_public_persona": true,
+      "private_owner_data_in_prompt": false
+    },
+    "browser": {
+      "desktop_loaded": true,
+      "persona_badge_visible": true,
+      "persona_card_visible_in_settings": true,
+      "nexus_auto_selected_by_default": true,
+      "nexus_chat_completed": true,
+      "mobile_390x844_loaded": true,
+      "mobile_input_visible_without_horizontal_overflow": true
+    }
+  },
+  "production": {
+    "url": "https://ralfi.pcdoctor.ai/",
+    "surface": "production",
+    "release_dir": "releases/v11",
+    "rollback_dir": "releases/v08",
+    "service_active": true,
+    "health": {"ok": true, "nexus_available": true},
+    "login_required": true,
+    "identity_providers": {"inneros": true, "google": true},
+    "anonymous_session": {
+      "default_model": "nexus-auto",
+      "model_count": 4,
+      "persona_scope": "public"
+    },
+    "admin_catalog_computed_from_real_env": {
+      "default_model": "nexus-auto",
+      "total_models": 33,
+      "nexus_models": 30,
+      "local_models": 3,
+      "persona_scope": "owner",
+      "owner_profile_loaded": true
+    },
+    "browser": {
+      "page_loaded_in_chrome": true,
+      "inneros_login_button_visible": true,
+      "google_login_button_visible": true,
+      "input_disabled_until_login": true
+    },
+    "manual_login_with_real_accounts": "pending_owner_acceptance"
+  },
+  "persona": {
+    "id": "ralphi-ia-v1",
+    "public_layer": ["estratégico", "exigente con evidencia y detalle", "directo y cálido", "curioso y crítico", "preventivo/local-first", "empodera sin adular"],
+    "owner_private_layer": "external_mode_0600_file_only",
+    "owner_private_layer_in_git": false,
+    "owner_private_layer_sent_to_nexus": false,
+    "authenticated_memory_or_files_sent_to_nexus": false,
+    "server_rejects_nexus_with_private_context": true
+  },
+  "security": {
+    "hardcoded_admin_identity_removed": true,
+    "tenant_roles": ["admin", "employee", "guest"],
+    "admin_model_authorization_enforced_in_handler_and_manager": true,
+    "secret_email_scan": "clean",
+    "aws_calls": 0,
+    "stripe_or_commerce_changes": 0
+  },
+  "tests": {
+    "offline_unittest_count": 112,
+    "offline_unittest_result": "OK",
+    "node_check": "OK",
+    "compileall": "OK",
+    "git_diff_check": "OK"
+  },
+  "pending": [
+    "Rafael must complete manual login with a real InnerOS or Google admin account and visually confirm the 33-model selector and owner persona badge.",
+    "Physical microphone permission and human speech remain a manual browser acceptance test.",
+    "Fireworks buildathon form remains a draft; Rafael must review it and record the human video before any submission.",
+    "Do not mark the project ready to submit or press Submit without explicit owner authorization."
+  ]
+}

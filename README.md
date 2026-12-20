@@ -4,16 +4,19 @@
 
 Fireworks Ultra-fast Buildathon 2026 · Startup track · InnerChispa LLC
 
-**[Talk to Ralfi IA live](https://flashops.pcdoctor.ai/)** —
-Español / English. Write, record or attach a file; a 3D workspace and
-ChatGPT-like thread run over local models with real per-request timing and
-token measurements. Choose Automático local, Qwen3-Coder-30B (AMD) or
-Qwen2.5-Coder-7B (Intel); transcribe locally with Whisper, reply with local
-Piper speech and, after InnerAuth login plus explicit opt-in, read authorized
-InnerOS memory. Attachments are extracted locally (PDF/DOCX/text/code) and stay
-in server RAM. No public shell, customer data, paid cloud fallback or private
-tools. The previous recorded walkthrough is preserved at `/evidence`.
-See [Live workspace, voice, identity and measured runs](docs/LIVE_WORKSPACE.md).
+**[Talk to Ralfi IA live — jueces](https://flashops.pcdoctor.ai/)** ·
+**[Ralfi IA producción](https://ralfi.pcdoctor.ai/)**
+
+Español / English. La superficie de jueces usa **Nexus Auto por defecto** y
+mantiene disponibles los modelos locales; la superficie de producción exige
+login InnerAuth o Google, aplica tenants y da al admin acceso a los **33
+modelos** disponibles (30 Nexus + 3 locales). Ralfi IA aplica la persona curada
+`ralphi-ia-v1`: capa pública segura para jueces/invitados/empleados y capa
+privada del fundador solo para admin en inferencia local. Memoria autenticada y
+adjuntos nunca se envían a Nexus. La UI incluye orbe/planeta 3D, chat con input
+siempre visible, archivos, voz local y responsive móvil.
+Ver [RALFI_PERSONA.md](docs/RALFI_PERSONA.md) y
+[Live workspace, voz, identidad y mediciones](docs/LIVE_WORKSPACE.md).
 The private `/chat` workspace now has a minimal v0.4 product view with
 technical controls behind **Detalles**. See
 [Public experience and trust boundaries](docs/PUBLIC_EXPERIENCE.md).

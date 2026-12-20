@@ -229,13 +229,17 @@ def authorize_url(
     *,
     auth_url: str | None = None,
     scopes: str | None = None,
+    client_id: str | None = None,
+    redirect_uri: str | None = None,
 ) -> str:
     cfg = oidc_settings()
-    if not cfg["client_id"] or not cfg["redirect_uri"]:
+    effective_client_id = client_id or cfg["client_id"]
+    effective_redirect_uri = redirect_uri or cfg["redirect_uri"]
+    if not effective_client_id or not effective_redirect_uri:
         raise AuthError("oauth_not_configured", 503)
     params = {
-        "client_id": cfg["client_id"],
-        "redirect_uri": cfg["redirect_uri"],
+        "client_id": effective_client_id,
+        "redirect_uri": effective_redirect_uri,
         "response_type": "code",
         "scope": scopes or cfg["scopes"],
         "state": state or new_state(),
@@ -257,11 +261,16 @@ def begin_login(
     *,
     auth_url: str | None = None,
     scopes: str | None = None,
+    client_id: str | None = None,
+    redirect_uri: str | None = None,
 ) -> tuple[str, str]:
     state, verifier = new_state(), secrets.token_urlsafe(48)
     flow = _sign({"kind": "browser_flow", "state": state, "verifier": verifier,
                   "exp": int(time.time()) + STATE_TTL_S})
-    return authorize_url(state, verifier, auth_url=auth_url, scopes=scopes), _flow_cookie(flow, STATE_TTL_S)
+    return authorize_url(
+        state, verifier, auth_url=auth_url, scopes=scopes,
+        client_id=client_id, redirect_uri=redirect_uri,
+    ), _flow_cookie(flow, STATE_TTL_S)
 
 
 def clear_flow_cookie() -> str:

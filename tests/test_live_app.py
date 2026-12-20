@@ -18,7 +18,8 @@ from service.inneros_identity import InnerOSIdentity
 from service.showcase import LimitedServer
 
 
-def fake_infer(prompt, language, context="", model_id="auto", history=None, file_context=""):
+def fake_infer(prompt, language, context="", model_id="auto", history=None,
+               file_context="", persona_context=""):
     return {"text": "test reply", "tokens_out": 3, "latency_ms": 2,
             "tokens_per_second": 1500, "model": "test stub, not measured inference",
             "model_id": "qwen3-coder-30b" if model_id == "auto" else model_id,
@@ -219,7 +220,8 @@ class LiveManagerTests(unittest.TestCase):
 
     def test_selected_model_and_history_reach_infer(self):
         seen = {}
-        def infer(prompt, language, context="", model_id="auto", history=None, file_context=""):
+        def infer(prompt, language, context="", model_id="auto", history=None,
+                  file_context="", persona_context=""):
             seen.update(model_id=model_id, history=history)
             return fake_infer(prompt, language, model_id=model_id)
         self.manager.infer = infer

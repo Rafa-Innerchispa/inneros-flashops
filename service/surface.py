@@ -22,12 +22,16 @@ def is_production() -> bool:
 
 def capabilities() -> dict[str, bool]:
     prod = is_production()
+    nexus_enabled = os.getenv("FLASHOPS_NEXUS_ENABLED", "").strip().lower() in {"1", "true", "yes", "on"}
     return {
         "surface": surface_mode(),
         "oauth_memory": prod,
+        "oauth_google": prod,
         "mcp_inneros": prod,
-        "nexus_lane": prod,
+        "nexus_lane": nexus_enabled,
         "persist_chats": prod,
         "tenant_isolation": prod,
-        "anonymous_chat": True,
+        "admin_console": prod,
+        "login_required": prod,
+        "anonymous_chat": not prod,
     }

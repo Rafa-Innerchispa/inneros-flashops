@@ -56,18 +56,17 @@ def run_turn(
     memory_context: str,
     mcp_token: str | None,
     use_mcp: bool,
+    persona_context: str = "",
 ) -> dict[str, Any]:
     if is_judge() or not use_mcp or not mcp_token:
-        ctx = memory_context
-        if file_context:
-            ctx = (ctx + "\n\n" + file_context) if ctx else file_context
         return infer(
             prompt,
             language,
-            context=ctx,
+            context=memory_context,
             model_id=model_id,
             history=history,
             file_context=file_context,
+            persona_context=persona_context,
         )
 
     max_steps = int(os.getenv("FLASHOPS_MCP_MAX_STEPS", "6"))
@@ -119,6 +118,7 @@ def run_turn(
             model_id=model_id,
             history=working_history,
             file_context="",
+            persona_context=persona_context,
         )
         text = str(last_result.get("text") or "")
         parsed = _parse_tool_call(text)

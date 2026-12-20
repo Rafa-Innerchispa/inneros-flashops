@@ -3,61 +3,50 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#070a10">
-<meta name="description" content="Ralfi IA: voz, texto, archivos y memoria autorizada con modelos locales de InnerOS.">
-<title>Ralfi IA — InnerOS · FlashOps</title>
+<meta name="description" content="Ralfi IA: voz, texto, archivos, modelos locales y memoria autorizada de InnerOS.">
+<title>InnerOS FlashOps · Ralfi IA workspace</title>
 <link rel="stylesheet" href="/live.css">
 </head>
 <body>
 <header class="site-header">
-  <a class="brand" href="/"><span class="brand-mark" aria-hidden="true"></span>inneros <b>Ralfi IA</b></a>
+  <a class="brand" href="/"><span class="brand-mark" aria-hidden="true"></span><span>InnerOS FlashOps</span><small>/ workspace</small></a>
   <nav aria-label="Navegación">
     <a href="/api/auth/login" id="login" hidden>Entrar con InnerOS</a>
+    <a href="/api/auth/google/login" id="loginGoogle" hidden>Entrar con Google</a>
     <span id="identityState">Demo</span>
     <button id="logout" type="button" hidden>Salir</button>
     <button id="newChat" type="button" hidden>Nueva conversación</button>
-    <a href="/evidence" data-t="evidence">Evidencia</a>
-    <button id="settingsBtn" type="button" aria-expanded="false">Ajustes</button>
+    <a href="/evidence" data-t="evidence" class="nav-link">Evidencia</a>
+    <button id="settingsBtn" type="button" aria-expanded="false">Detalles ↗</button>
     <button id="language" type="button">EN</button>
   </nav>
 </header>
 
 <main>
   <section class="hero" id="hero" aria-labelledby="title">
-    <div class="hero-copy">
-      <div class="identity"><span class="signal"></span><span data-t="localIdentity">RALFI IA · VOZ, TEXTO Y CONTEXTO</span></div>
-      <h1 id="title" data-t="title">¿Qué <em>resolvemos</em> hoy?</h1>
-      <p class="lead" data-t="lead">Habla, escribe o adjunta un archivo. Ralfi IA trabaja con modelos locales y memoria autorizada.</p>
-      <div class="hero-pills" aria-hidden="true"><span>Qwen local</span><span>Whisper local</span><span>Piper local</span><span>Memoria InnerOS</span></div>
-    </div>
     <div class="scene" id="scene" data-stage="idle" aria-hidden="true">
       <div class="scene-parallax" id="sceneParallax">
         <div class="scene-aura"></div>
-        <div class="scene-floor"></div>
-        <svg class="scene-links" viewBox="0 0 560 380" preserveAspectRatio="none">
-          <defs>
-            <linearGradient id="linkGradient" x1="0" y1="0" x2="1" y2="0">
-              <stop offset="0" stop-color="#8df0d1"/><stop offset=".52" stop-color="#6ad9e6"/><stop offset="1" stop-color="#b6a1ff"/>
-            </linearGradient>
-          </defs>
-          <path class="link l1" d="M108 112 C168 118 196 152 242 182"/>
-          <path class="link l2" d="M104 286 C164 270 198 222 242 198"/>
-          <path class="link l3" d="M452 164 C398 158 360 166 318 188"/>
-        </svg>
         <div class="orbit r1"><i></i></div>
         <div class="orbit r2"><i></i></div>
         <div class="orbit r3"><i></i></div>
-        <div class="glass-cube">
-          <span class="face front"></span><span class="face back"></span>
-          <span class="face right"></span><span class="face left"></span>
-          <span class="face top"></span><span class="face bottom"></span>
-          <span class="core"></span>
+        <div class="planet">
+          <span class="planet-glow"></span>
+          <span class="planet-surface"></span>
+          <span class="planet-shine"></span>
         </div>
-        <div class="scene-node n-input"><i></i><span data-t="inputNode">Voz y texto</span></div>
-        <div class="scene-node n-memory"><i></i><span data-t="memoryNode">Memoria InnerOS</span></div>
-        <div class="scene-node n-check"><i></i><span data-t="checkNode">Verificación</span></div>
         <div class="particles" id="particles"></div>
+        <span class="planet-label l-input" data-t="inputNode">Voz y texto</span>
+        <span class="planet-label l-memory" data-t="memoryNode">Memoria InnerOS</span>
+        <span class="planet-label l-check" data-t="checkNode">Verificación</span>
       </div>
-      <button id="motionToggle" class="motion-toggle" type="button">Pausar efectos</button>
+    </div>
+    <div class="hero-copy">
+      <div class="kicker" data-t="kicker">INTELIGENCIA LOCAL. CONTROL HUMANO.</div>
+      <h1 id="title" data-t="title">Menos ruido. <br><em>Más claridad.</em></h1>
+      <p class="lead" data-t="lead">Habla o escribe. Tu IA te ayuda a entender el problema y preparar el siguiente paso. Tú mantienes el control.</p>
+      <div class="persona-badge" id="personaBadge" title="Personalidad curada de Ralfi IA"><span class="persona-dot" aria-hidden="true"></span><span id="personaBadgeText">Ralfi IA · voz directa, criterio de sistemas</span></div>
+      <div class="hero-pills" aria-hidden="true"><span>Nexus Auto</span><span>Qwen local</span><span>Whisper local</span><span>Piper local</span><span>Tenants InnerOS</span></div>
     </div>
   </section>
 
@@ -66,19 +55,26 @@
     <div class="composer-shell" id="composerShell">
       <form id="askForm">
         <div class="attachment-tray" id="attachmentTray" hidden></div>
-        <label class="sr-only" for="prompt" data-t="promptLabel">Tu pregunta</label>
-        <textarea id="prompt" name="prompt" maxlength="4000" rows="2" placeholder="Escribe o pulsa Voz para hablar…" required></textarea>
-        <div class="composer-actions">
+        <div class="composer-main">
+          <button type="button" id="mic" class="round-btn mic-btn" title="Grabar con Whisper local" aria-label="Grabar voz">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3Zm-5 9a5 5 0 0 0 10 0h2a7 7 0 0 1-6 6.92V21h-2v-2.08A7 7 0 0 1 5 12h2Z"/></svg>
+          </button>
+          <label class="sr-only" for="prompt" data-t="promptLabel">Tu pregunta</label>
+          <textarea id="prompt" name="prompt" maxlength="4000" rows="1" placeholder="Escribe o dicta una tarea…" required></textarea>
+          <button class="send-btn" id="submit" type="submit" aria-label="Consultar">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3.4 20.4 17.9-8.4a1 1 0 0 0 0-1.8L3.4 1.8a1 1 0 0 0-1.4.9v6.2l11.2 2.1-11.2 2.1v6.4a1 1 0 0 0 1.4.9Z"/></svg>
+          </button>
+        </div>
+        <div class="composer-tools">
           <div class="input-tools">
             <button type="button" id="attachBtn" class="tool-btn" title="Adjuntar PDF, DOCX, texto o código" data-t="attach">Adjuntar</button>
             <input id="fileInput" type="file" hidden multiple>
-            <button type="button" id="mic" class="tool-btn" title="Grabar con Whisper local" aria-label="Grabar voz">Voz</button>
             <select id="modelSelect" class="model-select" aria-label="Modelo local"></select>
             <label class="memory-option"><input type="checkbox" id="useMemory" disabled> <span data-t="memoryLabel">Memoria InnerOS</span></label>
             <label class="memory-option" id="mcpWrap" hidden><input type="checkbox" id="useMcp" disabled> <span data-t="mcpLabel">Herramientas InnerOS (MCP)</span></label>
             <span id="count">0 / 4000</span>
           </div>
-          <button class="submit" id="submit" type="submit"><span data-t="ask">Consultar</span><span aria-hidden="true">↗</span></button>
+          <label class="memory-option read-option"><input type="checkbox" id="autoVoiceInline"> <span data-t="readToggle">Leer respuestas</span></label>
         </div>
       </form>
       <div class="suggestions" id="suggestions">
@@ -89,6 +85,7 @@
       <div class="status-line" aria-live="polite"><span class="status-light" id="statusLight"></span><span id="status" data-t="connecting">Conectando con Ralfi IA…</span><span id="elapsed"></span></div>
       <p id="identityNote" class="identity-note" aria-live="polite"></p>
       <p class="voice-note" id="voiceNote" hidden></p>
+      <p class="privacy-note" data-t="privacyNote">Asistente en desarrollo · Las respuestas no ejecutan cambios por sí solas. Tú mantienes el control.</p>
     </div>
   </section>
 </main>
@@ -99,7 +96,14 @@
   <label class="setting-row"><span><b data-t="modelLabel">Modelo local</b><small data-t="modelHint">Puedes elegir Automático o un modelo local concreto.</small></span><select id="settingsModel"></select></label>
   <label class="setting-row"><span><b data-t="voiceSetting">Responder con voz local</b><small data-t="voiceSettingHint">Piper sintetiza la respuesta en nuestros servidores.</small></span><input type="checkbox" id="settingsAutoVoice"></label>
   <div class="setting-row"><span><b data-t="effectsSetting">Efectos 3D</b><small data-t="effectsSettingHint">Movimiento, profundidad y paralaje de la escena.</small></span><button id="settingsMotion" class="small-btn" type="button">Pausar</button></div>
-  <p class="settings-note" data-t="settingsNote">Todo el texto, la voz y los archivos adjuntos se procesan localmente. No hay fallback de pago ni envío de archivos a la nube.</p>
+  <div class="persona-card" id="personaCard">
+    <div class="persona-card-head"><span class="eyebrow" data-t="personaEyebrow">PERSONALIDAD ACTIVA</span><span class="persona-scope" id="personaScope">PÚBLICA</span></div>
+    <h3 id="personaTitle">Ralfi IA</h3>
+    <p id="personaDescription" data-t="personaDescPublic">Voz curada: estratégica, directa, exigente con el detalle y centrada en evidencia.</p>
+    <div class="persona-traits" id="personaTraits"></div>
+  </div>
+  <div id="filesPanel" class="files-panel" hidden><h3 data-t="filesTitle">Archivos disponibles</h3><div id="filesList" class="files-list"></div></div>
+  <p class="settings-note" data-t="settingsNote">Texto, voz y archivos se procesan en servidores privados. Con Nexus, la pregunta general se envía a Fireworks; la memoria autenticada y los archivos adjuntos solo se usan con modelos locales.</p>
 </aside>
 
 <footer><span>InnerChispa LLC · Fireworks Buildathon 2026</span><a href="https://github.com/Rafa-Innerchispa/inneros-flashops" target="_blank" rel="noopener" data-t="source">Código y límites ↗</a></footer>

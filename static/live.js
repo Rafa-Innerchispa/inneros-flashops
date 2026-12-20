@@ -3,25 +3,28 @@ const $=id=>document.getElementById(id);
 let lang="es", busy=false, ready=false, elapsedTimer=null, mic=null;
 let identity={authenticated:false,configured:false,user:null};
 let models=[], selectedModel="auto", autoVoice=false, effectsPaused=false;
+let persona={id:"ralphi-ia-v1",scope:"public",owner_profile:false,traits:[]};
 let recorder=null, mediaStream=null, chunks=[], recordingStarted=0, recording=false;
 let attachments=[], history=[], fileLimits={max_files:8,max_bytes:26214400,accept:""};
 let capabilities={surface:"judge"}, conversationId=null;
+let promptMax=1000;
 
 const strings={
   es:{
     evidence:"Evidencia",source:"Código y límites ↗",localIdentity:"RALFI IA · VOZ, TEXTO Y CONTEXTO",
-    title:"¿Qué <em>resolvemos</em> hoy?",lead:"Habla, escribe o adjunta un archivo. Ralfi IA trabaja con modelos locales y memoria autorizada.",
-    promptLabel:"Tu pregunta",placeholder:"Escribe o pulsa Voz para hablar…",ask:"Consultar",attach:"Adjuntar",
+    title:"Menos ruido. <br><em>Más claridad.</em>",lead:"Habla o escribe. Tu IA te ayuda a entender el problema y preparar el siguiente paso. Tú mantienes el control.",
+    kicker:"INTELIGENCIA LOCAL. CONTROL HUMANO.",promptLabel:"Tu pregunta",placeholder:"Escribe o dicta una tarea…",ask:"Consultar",attach:"Adjuntar",
     exampleAlert:"Entender una alerta",examplePlan:"Preparar un plan",exampleExplain:"Explicar algo difícil",
-    connecting:"Conectando con Ralfi IA…",idle:"Listo para consultar · Modelos locales",sending:"Enviando tu pregunta…",
+    connecting:"Conectando con Ralfi IA…",idle:"Listo para consultar · Modelos locales",idleNexus:"Listo para consultar · Local + Nexus",sending:"Enviando tu pregunta…",
     accepted:"Petición aceptada por el servidor",transcribing:"Transcribiendo tu voz en Whisper local…",
-    memory:"Buscando contexto con tu permiso de InnerOS…",inference:"Ralfi IA está respondiendo con un modelo local…",
-    validated:"Respuesta no vacía verificada",completed:"Respuesta recibida · Consulta local completada",
+    memory:"Buscando contexto con tu permiso de InnerOS…",inference:"Ralfi IA está respondiendo con un modelo local…",inferenceNexus:"Ralfi IA está respondiendo con Nexus…",
+    validated:"Respuesta no vacía verificada",completed:"Respuesta recibida · Consulta local completada",completedNexus:"Respuesta recibida · Consulta Nexus completada",
     failed:"El modelo local no respondió. No se llamó a la nube.",authenticated_context_unavailable:"No se pudo leer la memoria autenticada. No se envió ninguna pregunta al modelo.",
     network:"No se pudo completar la conexión. No reenviaremos tu pregunta automáticamente.",local_model_busy:"El modelo está atendiendo otra consulta. Inténtalo en un momento.",
     rate_limit:"Límite de solicitudes alcanzado. Espera antes de volver a intentar.",local_demo_quota:"Se alcanzó el cupo de esta demo local. No se habilitó ningún proveedor de pago.",
-    session_required:"La sesión expiró. Recarga la página.",capacity:"La demo está ocupada. Prueba más tarde.",prompt_length:"Escribe una pregunta de hasta 1000 caracteres.",
-    model_not_allowed:"Ese modelo no está permitido.",history_limit:"La conversación es demasiado larga; inicia una nueva.",history_fields:"Historial de conversación inválido.",
+    session_required:"La sesión expiró. Recarga la página.",capacity:"La demo está ocupada. Prueba más tarde.",prompt_length:"La pregunta es demasiado larga.",
+    model_not_allowed:"Ese modelo no está permitido.",nexus_model_unavailable:"Nexus no respondió o el modelo no está disponible para esta cuenta.",nexus_quota:"Se alcanzó el cupo de Nexus para esta demo. No se hizo la llamada.",history_limit:"La conversación es demasiado larga; inicia una nueva.",history_fields:"Historial de conversación inválido.",
+    private_context_requires_local_model:"La memoria autorizada y los archivos adjuntos solo se procesan con modelos locales. Cambia a un modelo local o desactiva la memoria.",
     copied:"Respuesta copiada.",micUnavailable:"La grabación no está disponible aquí. Usa HTTPS y un navegador actualizado.",
     micNotice:"Grabación local en tu navegador. El audio se envía a nuestro Whisper solo al detener.",listening:"Grabando… pulsa Detener cuando termines",
     noMic:"No se pudo usar el micrófono. Revisa el permiso del sitio.",draftReady:"Transcripción lista. Revisa el texto antes de consultar.",
@@ -43,31 +46,39 @@ const strings={
     memoryNone:"No se encontraron recuerdos relevantes; respondo sin inventar contexto.",loginFailed:"No se pudo iniciar sesión con InnerOS. No se concedió acceso a memoria.",
     you:"Tú",assistant:"Ralfi IA",defaultFilePrompt:"Analiza los archivos adjuntos y resume los puntos clave.",
     uploading:"Subiendo y extrayendo {name} localmente…",uploaded:"Archivo listo: {name}",uploadError:"No se pudo procesar el archivo. Prueba con PDF, DOCX, texto o código.",
-    file_size:"El archivo supera el límite de 5 MB.",file_type:"Tipo de archivo no permitido.",file_name:"Nombre de archivo inválido.",
+    file_size:"El archivo supera el límite permitido.",file_type:"Tipo de archivo no permitido.",file_name:"Nombre de archivo inválido.",
     file_count:"Puedes adjuntar hasta 3 archivos.",file_not_found:"El archivo adjunto expiró. Vuelve a adjuntarlo.",local_file_unavailable:"No se pudo extraer el archivo localmente.",
     local_service_unavailable:"El servicio local no está disponible ahora.",local_voice_busy:"La voz local está ocupada. Inténtalo en un momento.",
     local_file_busy:"El extractor local está ocupado. Inténtalo en un momento.",
-    settingsTitle:"Preferencias",modelLabel:"Modelo local",modelHint:"Puedes elegir Automático o un modelo local concreto.",
+    settingsTitle:"Preferencias",modelLabel:"Modelo",modelHint:"Nexus Auto por defecto; el tenant admin puede elegir los modelos Nexus disponibles o modelos locales.",
     voiceSetting:"Responder con voz local",voiceSettingHint:"Piper sintetiza la respuesta en nuestros servidores.",
     effectsSetting:"Efectos 3D",effectsSettingHint:"Movimiento, profundidad y paralaje de la escena.",
     pauseEffects:"Pausar efectos",resumeEffects:"Activar efectos",
-    settingsNote:"Todo el texto, la voz y los archivos adjuntos se procesan localmente. No hay fallback de pago ni envío de archivos a la nube.",
-    newChat:"Nueva conversación"
+    settingsNote:"Texto, voz y archivos se procesan en servidores privados. Con Nexus, la pregunta general se envía a Fireworks; la memoria autenticada y los archivos adjuntos solo se usan con modelos locales.",
+    googleLogin:"Entrar con Google",loginRequired:"Inicia sesión con InnerOS o Google para entrar a producción. Los invitados no acceden a información privada.",
+    roleAdmin:"Admin",roleEmployee:"Empleado",roleGuest:"Invitado",
+    filesTitle:"Archivos disponibles",filesEmpty:"No hay archivos asignados en tu tenant.",useFile:"Usar",filesLoadError:"No se pudieron cargar los archivos.",
+    privacyNote:"Asistente en desarrollo · Las respuestas no ejecutan cambios por sí solas. Tú mantienes el control.",readToggle:"Leer respuestas",detailsBtn:"Detalles ↗",avatarYou:"TÚ",avatarAssistant:"RA",judgeNote:"Demo pública · Nexus Auto y modelos locales",
+    newChat:"Nueva conversación",personaEyebrow:"PERSONALIDAD ACTIVA",personaScopePublic:"PÚBLICA",personaScopeOwner:"FUNDADOR",
+    personaBadgePublic:"Ralfi IA · voz directa, criterio de sistemas",personaBadgeOwner:"Ralfi IA · perfil fundador activo",
+    personaDescPublic:"Voz curada: estratégica, directa, exigente con el detalle y centrada en evidencia.",
+    personaDescOwner:"Voz pública + guía privada del fundador. Los detalles privados nunca se exponen."
   },
   en:{
     evidence:"Evidence",source:"Source & limitations ↗",localIdentity:"RALFI IA · VOICE, TEXT AND CONTEXT",
-    title:"What shall we <em>solve</em> today?",lead:"Speak, write or attach a file. Ralfi IA runs on local models with authorized memory.",
-    promptLabel:"Your question",placeholder:"Type or press Voice to speak…",ask:"Ask now",attach:"Attach",
+    title:"Less noise. <br><em>More clarity.</em>",lead:"Speak or write. Your AI helps you understand the problem and prepare the next step. You stay in control.",
+    kicker:"LOCAL INTELLIGENCE. HUMAN CONTROL.",promptLabel:"Your question",placeholder:"Type or dictate a task…",ask:"Ask now",attach:"Attach",
     exampleAlert:"Understand an alert",examplePlan:"Prepare a plan",exampleExplain:"Explain something difficult",
-    connecting:"Connecting to Ralfi IA…",idle:"Ready for your question · Local models",sending:"Sending your question…",
+    connecting:"Connecting to Ralfi IA…",idle:"Ready for your question · Local models",idleNexus:"Ready · Local + Nexus",sending:"Sending your question…",
     accepted:"Request accepted by the server",transcribing:"Transcribing your voice with local Whisper…",
-    memory:"Searching context with your InnerOS permission…",inference:"Ralfi IA is answering with a local model…",
-    validated:"Non-empty output validated",completed:"Response received · Local request completed",
+    memory:"Searching context with your InnerOS permission…",inference:"Ralfi IA is answering with a local model…",inferenceNexus:"Ralfi IA is answering through Nexus…",
+    validated:"Non-empty output validated",completed:"Response received · Local request completed",completedNexus:"Response received · Nexus request completed",
     failed:"Local model did not respond. No cloud fallback was called.",authenticated_context_unavailable:"Authenticated memory could not be read. No question was sent to the model.",
     network:"The connection did not complete. Your request will not be sent again automatically.",local_model_busy:"The local model is serving another request. Try again shortly.",
     rate_limit:"Request limit reached. Please wait before trying again.",local_demo_quota:"This local demo's quota was reached. No paid provider was enabled.",
-    session_required:"Session expired. Reload this page.",capacity:"The demo is busy. Please try later.",prompt_length:"Enter a question of up to 1000 characters.",
-    model_not_allowed:"That model is not allowed.",history_limit:"This conversation is too long; start a new one.",history_fields:"Invalid conversation history.",
+    session_required:"Session expired. Reload this page.",capacity:"The demo is busy. Please try later.",prompt_length:"The question is too long.",
+    model_not_allowed:"That model is not allowed.",nexus_model_unavailable:"Nexus did not respond or the model is unavailable for this account.",nexus_quota:"Nexus quota reached for this demo. The call was not made.",history_limit:"This conversation is too long; start a new one.",history_fields:"Invalid conversation history.",
+    private_context_requires_local_model:"Authorized memory and attachments are processed only with local models. Switch to a local model or turn memory off.",
     copied:"Response copied.",micUnavailable:"Recording is unavailable here. Use HTTPS and a current browser.",
     micNotice:"Local browser recording. Audio goes to our Whisper only after you stop.",listening:"Recording… press Stop when done",
     noMic:"Microphone unavailable. Check this site's permission.",draftReady:"Transcript ready. Review before asking.",
@@ -89,16 +100,23 @@ const strings={
     memoryNone:"No relevant memories found; answering without invented context.",loginFailed:"InnerOS sign-in failed. No memory access was granted.",
     you:"You",assistant:"Ralfi IA",defaultFilePrompt:"Analyze the attached files and summarize the key points.",
     uploading:"Uploading and extracting {name} locally…",uploaded:"File ready: {name}",uploadError:"Could not process that file. Try PDF, DOCX, text or code.",
-    file_size:"The file exceeds the 5 MB limit.",file_type:"File type not allowed.",file_name:"Invalid file name.",
+    file_size:"The file exceeds the allowed limit.",file_type:"File type not allowed.",file_name:"Invalid file name.",
     file_count:"You may attach up to 3 files.",file_not_found:"The attachment expired. Please attach it again.",local_file_unavailable:"The file could not be extracted locally.",
     local_service_unavailable:"The local service is unavailable right now.",local_voice_busy:"Local voice is busy. Try again shortly.",
     local_file_busy:"The local extractor is busy. Try again shortly.",
-    settingsTitle:"Preferences",modelLabel:"Local model",modelHint:"Choose Automatic or a specific local model.",
+    settingsTitle:"Preferences",modelLabel:"Model",modelHint:"Nexus Auto by default; the admin tenant can select available Nexus models or local models.",
     voiceSetting:"Reply with local voice",voiceSettingHint:"Piper synthesizes the answer on our servers.",
     effectsSetting:"3D effects",effectsSettingHint:"Scene motion, depth and parallax.",
     pauseEffects:"Pause effects",resumeEffects:"Enable effects",
-    settingsNote:"Text, voice and attachments are processed locally. There is no paid fallback or cloud upload.",
-    newChat:"New conversation"
+    settingsNote:"Text, voice and files are processed on private servers. With Nexus, a general question is sent to Fireworks; authorized memory and attachments are used only with local models.",
+    googleLogin:"Sign in with Google",loginRequired:"Sign in with InnerOS or Google to enter production. Guests cannot access private information.",
+    roleAdmin:"Admin",roleEmployee:"Employee",roleGuest:"Guest",
+    filesTitle:"Available files",filesEmpty:"No files assigned in your tenant.",useFile:"Use",filesLoadError:"Could not load files.",
+    privacyNote:"Assistant in development · Answers do not execute changes by themselves. You stay in control.",readToggle:"Read replies",detailsBtn:"Details ↗",avatarYou:"YOU",avatarAssistant:"RA",judgeNote:"Public demo · Nexus Auto and local models",
+    newChat:"New conversation",personaEyebrow:"ACTIVE PERSONALITY",personaScopePublic:"PUBLIC",personaScopeOwner:"FOUNDER",
+    personaBadgePublic:"Ralfi IA · direct voice, systems judgment",personaBadgeOwner:"Ralfi IA · active founder profile",
+    personaDescPublic:"Curated voice: strategic, direct, detail-demanding and evidence-centered.",
+    personaDescOwner:"Public voice + private founder guidance. Private details are never exposed."
   }
 };
 const examples={
@@ -124,12 +142,13 @@ function applyMotion(){
   document.documentElement.classList.toggle("motion-paused",effectsPaused);
   document.documentElement.dataset.effects=effectsPaused?"paused":"running";
   const label=t(effectsPaused?"resumeEffects":"pauseEffects");
-  $("motionToggle").textContent=label;
+  if($("motionToggle"))$("motionToggle").textContent=label;
   $("settingsMotion").textContent=label;
 }
 function setEffectsPaused(value){effectsPaused=!!value;saveSettings();applyMotion();}
 function status(key,isError=false){
-  $("status").textContent=t(key);
+  const actual=key==="inference"&&isNexusSelected()?"inferenceNexus":key==="completed"&&isNexusSelected()?"completedNexus":key;
+  $("status").textContent=t(actual);
   $("statusLight").className="status-light"+(isError?" error":busy?" active":"");
 }
 function atom(stage){
@@ -150,7 +169,16 @@ function note(key,arg){
   const el=$("voiceNote");el.hidden=false;
   el.textContent=t(key).replace("{name}",arg||"");
 }
-function updateCount(){$("count").textContent=$("prompt").value.length+" / 1000";}
+function updateCount(){$("count").textContent=$("prompt").value.length+" / "+promptMax;}
+function isNexusSelected(){return models.some(m=>m.id===selectedModel&&m.provider==="nexus");}
+function renderPersona(){
+  const owner=!!persona.owner_profile;
+  $("personaBadgeText").textContent=t(owner?"personaBadgeOwner":"personaBadgePublic");
+  $("personaScope").textContent=t(owner?"personaScopeOwner":"personaScopePublic");
+  $("personaDescription").textContent=t(owner?"personaDescOwner":"personaDescPublic");
+  const traits=Array.isArray(persona.traits)?persona.traits:[];
+  $("personaTraits").replaceChildren(...traits.map(item=>h("span","",item)));
+}
 function renderModels(){
   const list=models.length?models:[{id:"auto",label_es:"Automático local",label_en:"Local auto",desc_es:"",desc_en:""}];
   if(!list.some(m=>m.id===selectedModel))selectedModel="auto";
@@ -165,39 +193,85 @@ function renderModels(){
     select.value=selectedModel;
   }
   $("settingsAutoVoice").checked=autoVoice;
+  $("autoVoiceInline").checked=autoVoice;
 }
 function setModel(value){selectedModel=value;saveSettings();renderModels();}
-function setAutoVoice(value){autoVoice=!!value;saveSettings();$("settingsAutoVoice").checked=autoVoice;}
+function setAutoVoice(value){autoVoice=!!value;saveSettings();$("settingsAutoVoice").checked=autoVoice;$("autoVoiceInline").checked=autoVoice;}
+function accessLocked(){return !!(capabilities.login_required&&!identity.authenticated);}
 function renderIdentity(){
-  const on=identity.authenticated,user=identity.user;
-  $("login").hidden=!identity.configured||on;
+  const on=identity.authenticated,user=identity.user||{};
+  const providers=identity.providers||{};
+  $("login").hidden=on||!(providers.inneros||identity.configured);
   $("login").textContent=t("identityLogin");
+  $("loginGoogle").hidden=on||!providers.google;
+  $("loginGoogle").textContent=t("googleLogin");
   $("identityState").textContent=on?user.name:"Demo";
   $("logout").hidden=!on;
-  $("useMemory").disabled=!on||busy;
-  if(!on)$("useMemory").checked=false;
+  $("useMemory").disabled=!on||busy||!user.memory_allowed;
+  if(!on||!user.memory_allowed)$("useMemory").checked=false;
   const mcpOk=capabilities.mcp_inneros&&on&&user.mcp_allowed;
   $("mcpWrap").hidden=!capabilities.mcp_inneros;
   $("useMcp").disabled=!mcpOk||busy;
   if(!mcpOk)$("useMcp").checked=false;
-  $("identityNote").textContent=on?(user.memory_allowed?t("identityReady").replace("{name}",user.name):t("memoryNeed")):
-    identity.configured?t("identityAnon"):t("identityUnavailable");
+  const roleLabel=user.role==="admin"?t("roleAdmin"):user.role==="employee"?t("roleEmployee"):t("roleGuest");
+  if(capabilities.surface==="judge"){
+    $("identityNote").textContent=t("judgeNote");
+  }else if(accessLocked()){
+    $("identityNote").textContent=t("loginRequired");
+  }else if(on){
+    $("identityNote").textContent=(user.memory_allowed?t("identityReady").replace("{name}",user.name):t("memoryNeed"))+
+      " · "+roleLabel+(user.tenant_id?" · "+user.tenant_id:"");
+  }else{
+    $("identityNote").textContent=identity.configured?t("identityAnon"):t("identityUnavailable");
+  }
   $("useMemory").title=on?(user.memory_allowed?t("memoryOn"):t("memoryNeed")):t("memoryLogin");
   $("useMcp").title=mcpOk?t("mcpOn"):t("mcpLogin");
+  setBusy(busy);
+  if(on&&capabilities.surface==="production")loadFiles();
+  else renderFiles([]);
 }
 function setBusy(value){
   busy=value;
-  $("submit").disabled=value||!ready;
-  $("prompt").disabled=value;
-  $("mic").disabled=value||!mic;
-  $("attachBtn").disabled=value;
-  $("modelSelect").disabled=value;
-  $("settingsModel").disabled=value;
+  const locked=accessLocked();
+  $("submit").disabled=value||!ready||locked;
+  $("prompt").disabled=value||locked;
+  $("mic").disabled=value||!mic||locked;
+  $("attachBtn").disabled=value||locked;
+  $("modelSelect").disabled=value||locked;
+  $("settingsModel").disabled=value||locked;
   $("logout").disabled=value;
-  $("newChat").disabled=value;
-  $("useMemory").disabled=value||!identity.authenticated;
-  $("useMcp").disabled=value||!identity.authenticated||!capabilities.mcp_inneros;
-  document.querySelectorAll("[data-example]").forEach(button=>button.disabled=value);
+  $("newChat").disabled=value||locked;
+  $("useMemory").disabled=value||!identity.authenticated||!((identity.user||{}).memory_allowed);
+  $("useMcp").disabled=value||!identity.authenticated||!capabilities.mcp_inneros||!((identity.user||{}).mcp_allowed);
+  document.querySelectorAll("[data-example]").forEach(button=>button.disabled=value||locked);
+}
+let availableFiles=[];
+function renderFiles(files){
+  availableFiles=Array.isArray(files)?files:[];
+  const panel=$("filesPanel"),list=$("filesList");
+  panel.hidden=!(capabilities.surface==="production"&&identity.authenticated);
+  if(panel.hidden){list.replaceChildren();return;}
+  if(!availableFiles.length){list.replaceChildren(h("div","settings-note",t("filesEmpty")));return;}
+  list.replaceChildren(...availableFiles.map(item=>{
+    const row=h("div","file-row");
+    const info=h("span");
+    info.append(h("b","",item.name),h("small","",`${item.kind} · ${item.chars} chars${item.assigned_to?.length?" · "+item.assigned_to.join(", "):""}`));
+    const use=h("button","",t("useFile"));use.type="button";
+    use.addEventListener("click",()=>{
+      if(attachments.some(a=>a.id===item.id))return;
+      if(attachments.length>=fileLimits.max_files){note("file_count");return;}
+      attachments.push({id:item.id,name:item.name,kind:item.kind,chars:item.chars,truncated:item.truncated});
+      renderAttachments();closeSettings();note("uploaded",item.name);
+    });
+    row.append(info,use);return row;
+  }));
+}
+async function loadFiles(){
+  if(!identity.authenticated||capabilities.surface!=="production"){renderFiles([]);return;}
+  try{
+    const data=await request("/api/live/files");
+    renderFiles(data.files||[]);
+  }catch(_){renderFiles([]);}
 }
 function formatBytes(n){
   if(!Number.isFinite(n))return "";
@@ -290,8 +364,9 @@ function setupSettings(){
   $("modelSelect").addEventListener("change",()=>setModel($("modelSelect").value));
   $("settingsModel").addEventListener("change",()=>setModel($("settingsModel").value));
   $("settingsAutoVoice").addEventListener("change",()=>setAutoVoice($("settingsAutoVoice").checked));
+  $("autoVoiceInline").addEventListener("change",()=>setAutoVoice($("autoVoiceInline").checked));
   $("settingsMotion").addEventListener("click",()=>setEffectsPaused(!effectsPaused));
-  $("motionToggle").addEventListener("click",()=>setEffectsPaused(!effectsPaused));
+  if($("motionToggle"))$("motionToggle").addEventListener("click",()=>setEffectsPaused(!effectsPaused));
 }
 function scrollLatest(el){
   const behavior=effectsPaused?"auto":"smooth";
@@ -310,22 +385,27 @@ function scrollLatest(el){
 }
 function createUserCard(text,fileNames){
   const card=h("article","message user-message");
-  card.append(h("span","msg-label",t("you")),h("p","",text));
+  const bubble=h("div","user-bubble");
+  bubble.append(h("p","",text));
   if(fileNames.length){
     const row=h("div","file-sources");
     fileNames.forEach(name=>row.append(h("span","",name)));
-    card.append(row);
+    bubble.append(row);
   }
+  card.append(bubble,h("span","avatar user-avatar",t("avatarYou")));
   return card;
 }
 function createAssistantCard(){
   const card=h("article","message assistant-message pending");
-  card.innerHTML=`<div class="answer-head"><span class="msg-label"></span><span class="result-badge"></span></div>
+  card.append(h("span","avatar assistant-avatar",t("avatarAssistant")));
+  const body=h("div","assistant-body");
+  body.innerHTML=`<div class="answer-head"><span class="msg-label"></span><span class="result-badge"></span></div>
     <div class="thinking" aria-hidden="true"><i></i><i></i><i></i></div>
     <p class="response-text" hidden></p><p class="truncated" hidden></p>
     <div class="answer-actions" hidden><button type="button" class="read-btn"></button><button type="button" class="copy-btn"></button></div>
     <audio controls hidden preload="none"></audio><ul class="memory-sources" hidden></ul><div class="file-sources" hidden></div>
     <details class="trace" hidden><summary></summary><ol class="events"></ol><div class="measurements"></div><p class="trace-note"></p></details>`;
+  card.append(body);
   card.querySelector(".msg-label").textContent=t("assistant");
   return card;
 }
@@ -379,7 +459,8 @@ function completeAssistantCard(card,task){
 async function run(event){
   event.preventDefault();
   const rawPrompt=$("prompt").value.trim();
-  if((!rawPrompt&&!attachments.length)||busy||!ready||recording)return;
+  if((!rawPrompt&&!attachments.length)||busy||!ready||recording||accessLocked())return;
+  if(isNexusSelected()&&($("useMemory").checked||attachments.length)){note("private_context_requires_local_model");return;}
   const prompt=rawPrompt||t("defaultFilePrompt");
   const fileNames=attachments.map(item=>item.name);
   const fileIds=attachments.map(item=>item.id);
@@ -396,6 +477,12 @@ async function run(event){
   let start=Date.now();clearInterval(elapsedTimer);
   elapsedTimer=setInterval(()=>{$("elapsed").textContent=((Date.now()-start)/1000).toFixed(1)+" s";},100);
   try{
+    if(capabilities.persist_chats&&identity.authenticated&&!conversationId){
+      try{
+        const conv=await request("/api/live/conversations",{method:"POST",headers:{"Content-Type":"application/json"},body:"{}"});
+        conversationId=conv.id;
+      }catch(_){}
+    }
     let task=await request("/api/live/tasks",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({
       prompt,language:lang,with_memory:$("useMemory").checked,with_mcp:$("useMcp").checked,
       model:modelAtSend,history:history.slice(-6),file_ids:fileIds,conversation_id:conversationId
@@ -444,9 +531,10 @@ function setLanguage(){
   document.documentElement.lang=lang;$("language").textContent=lang==="es"?"EN":"ES";
   document.querySelectorAll("[data-t]").forEach(el=>{el.innerHTML=t(el.dataset.t);});
   $("prompt").placeholder=t("placeholder");$("newChat").textContent=t("newChat");
+  $("login").textContent=t("identityLogin");$("loginGoogle").textContent=t("googleLogin");
   if(!recording)$("mic").textContent=t("voiceStart");
-  if(!busy)status(ready?"idle":"connecting");
-  renderIdentity();renderModels();renderAttachments();applyMotion();
+  if(!busy)status(ready?(capabilities.nexus_lane?"idleNexus":"idle"):"connecting");
+  renderIdentity();renderModels();renderPersona();renderAttachments();applyMotion();
 }
 function stopTracks(){if(mediaStream){mediaStream.getTracks().forEach(track=>track.stop());mediaStream=null;}}
 async function transcribe(){
@@ -516,7 +604,8 @@ $("logout").addEventListener("click",async()=>{
   try{
     const data=await request("/api/auth/logout",{method:"POST"});
     identity=data.identity||{authenticated:false,configured:identity.configured,user:null};
-    $("useMemory").checked=false;renderIdentity();note("identityLoggedOut");
+    $("useMemory").checked=false;$("useMcp").checked=false;conversationId=null;renderFiles([]);
+    renderIdentity();note("identityLoggedOut");
   }catch(_){}
 });
 async function boot(){
@@ -525,12 +614,17 @@ async function boot(){
   try{
     const session=await request("/api/live/session");
     models=session.models||[];fileLimits=session.file_limits||fileLimits;
+    persona=session.persona||persona;
+    promptMax=session.max_prompt_chars||1000;$("prompt").maxLength=promptMax;updateCount();
     $("fileInput").accept=fileLimits.accept||"";
+    let savedSettings=false;try{savedSettings=!!localStorage.getItem("ralfi.settings");}catch(_){}
+    if(session.default_model&&(!savedSettings||!models.some(m=>m.id===selectedModel)))selectedModel=session.default_model;
     identity=session.identity||identity;
     capabilities=session.capabilities||capabilities;
-    if(capabilities.surface==="judge"){$("login").hidden=true;}
+    if(capabilities.surface==="judge"&&session.default_model)selectedModel=session.default_model;
     ready=true;setBusy(false);
-    document.body.classList.add("ready");renderModels();renderIdentity();applyMotion();status("idle");
+    document.body.classList.add("ready");renderModels();renderIdentity();renderPersona();applyMotion();
+    status(session.nexus_available?"idleNexus":"idle");
     if(new URLSearchParams(location.search).get("login")==="failed"){
       note("loginFailed");history.replaceState({},"","/");
     }

@@ -1,11 +1,16 @@
-"""Per-tenant chat persistence (production surface only)."""
+"""Per-tenant production persistence with roles, files and file assignments.
 
+Used only when ``FLASHOPS_SURFACE=production``. The database is local and
+private to the production service; extracted file text never leaves the server
+except as bounded context sent to the local model.
+"""
 from __future__ import annotations
 
+import hashlib
 import json
-import sqlite3
+import os
 import secrets
-import time
+import sqlite3
 from contextlib import closing
 from datetime import datetime, timezone
 from pathlib import Path
@@ -16,16 +21,24 @@ _SCHEMA = """
 CREATE TABLE IF NOT EXISTS tenants (
   tenant_id TEXT PRIMARY KEY,
   slug TEXT NOT NULL UNIQUE,
+  name TEXT NOT NULL DEFAULT '',
+  kind TEXT NOT NULL DEFAULT 'company',
   created_at TEXT NOT NULL
 );
 CREATE TABLE IF NOT EXISTS users (
   tenant_id TEXT NOT NULL,
   username TEXT NOT NULL,
+  email TEXT NOT NULL DEFAULT '',
   subject TEXT,
   display_name TEXT,
+  role TEXT NOT NULL DEFAULT 'guest',
+  status TEXT NOT NULL DEFAULT 'approved',
+  created_at TEXT,
   updated_at TEXT NOT NULL,
   PRIMARY KEY (tenant_id, username)
 );
+CREATE INDEX IF NOT EXISTS idx_users_email ON users(email);
+CREATE INDEX IF NOT EXISTS idx_users_username ON users(username);
 CREATE TABLE IF NOT EXISTS conversations (
   id TEXT PRIMARY KEY,
   tenant_id TEXT NOT NULL,
@@ -44,11 +57,55 @@ CREATE TABLE IF NOT EXISTS messages (
   created_at TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_msg_conv ON messages(conversation_id, id);
+CREATE TABLE IF NOT EXISTS files (
+  id TEXT PRIMARY KEY,
+  tenant_id TEXT NOT NULL,
+  uploaded_by TEXT NOT NULL,
+  name TEXT NOT NULL,
+  kind TEXT NOT NULL,
+  mime TEXT NOT NULL DEFAULT '',
+  chars INTEGER NOT NULL DEFAULT 0,
+  truncated INTEGER NOT NULL DEFAULT 0,
+  text TEXT NOT NULL,
+  created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_files_tenant ON files(tenant_id, created_at DESC);
+CREATE TABLE IF NOT EXISTS file_assignments (
+  file_id TEXT NOT NULL,
+  tenant_id TEXT NOT NULL,
+  username TEXT NOT NULL,
+  assigned_by TEXT NOT NULL,
+  created_at TEXT NOT NULL,
+  PRIMARY KEY (file_id, tenant_id, username)
+);
 """
+
+ROLES = {"admin", "employee", "guest"}
 
 
 def _utc() -> str:
     return datetime.now(timezone.utc).isoformat()
+
+
+def _truthy(name: str) -> bool:
+    return os.getenv(name, "").strip().lower() in {"1", "true", "yes", "on"}
+
+
+def _csv(name: str) -> set[str]:
+    return {part.strip().lower() for part in os.getenv(name, "").split(",") if part.strip()}
+
+
+def _meta(row: sqlite3.Row | dict[str, Any]) -> dict[str, Any]:
+    return {
+        "id": row["id"],
+        "tenant_id": row["tenant_id"],
+        "uploaded_by": row["uploaded_by"],
+        "name": row["name"],
+        "kind": row["kind"],
+        "chars": row["chars"],
+        "truncated": bool(row["truncated"]),
+        "created_at": row["created_at"],
+    }
 
 
 class TenantStore:
@@ -57,26 +114,200 @@ class TenantStore:
         self.path.parent.mkdir(parents=True, exist_ok=True)
         with closing(sqlite3.connect(str(path), timeout=5)) as conn:
             conn.executescript(_SCHEMA)
+            self._ensure_columns(conn)
+            conn.execute("CREATE INDEX IF NOT EXISTS idx_users_email ON users(email)")
+            conn.execute("CREATE INDEX IF NOT EXISTS idx_users_username ON users(username)")
             conn.commit()
+        try:
+            os.chmod(path, 0o600)
+        except OSError:
+            pass
 
-    def ensure_user(self, tenant_id: str, username: str, *, subject: str = "", display_name: str = "") -> None:
-        slug = tenant_id
+    @staticmethod
+    def _ensure_columns(conn: sqlite3.Connection) -> None:
+        def cols(table: str) -> set[str]:
+            return {row[1] for row in conn.execute(f"PRAGMA table_info({table})")}
+
+        tenant_cols = cols("tenants")
+        for name, ddl in (("name", "TEXT NOT NULL DEFAULT ''"), ("kind", "TEXT NOT NULL DEFAULT 'company'")):
+            if name not in tenant_cols:
+                conn.execute(f"ALTER TABLE tenants ADD COLUMN {name} {ddl}")
+        user_cols = cols("users")
+        for name, ddl in (
+            ("email", "TEXT NOT NULL DEFAULT ''"),
+            ("role", "TEXT NOT NULL DEFAULT 'guest'"),
+            ("status", "TEXT NOT NULL DEFAULT 'approved'"),
+            ("created_at", "TEXT"),
+        ):
+            if name not in user_cols:
+                conn.execute(f"ALTER TABLE users ADD COLUMN {name} {ddl}")
+
+    def ensure_tenant(self, tenant_id: str, name: str = "", kind: str = "company") -> None:
+        tenant_id = (tenant_id or "").strip()[:64]
+        if not tenant_id:
+            raise ValueError("tenant_id")
+        kind = kind if kind in {"company", "personal", "guest"} else "company"
         now = _utc()
         with closing(sqlite3.connect(str(self.path), timeout=5)) as conn:
             conn.execute(
-                "INSERT OR IGNORE INTO tenants (tenant_id, slug, created_at) VALUES (?,?,?)",
-                (tenant_id, slug, now),
+                """INSERT OR IGNORE INTO tenants (tenant_id, slug, name, kind, created_at)
+                   VALUES (?,?,?,?,?)""",
+                (tenant_id, tenant_id.lower(), name[:120], kind, now),
             )
+            if name:
+                conn.execute(
+                    "UPDATE tenants SET name=?, kind=? WHERE tenant_id=? AND (name='' OR name IS NULL)",
+                    (name[:120], kind, tenant_id),
+                )
+            conn.commit()
+
+    def ensure_user(
+        self,
+        tenant_id: str,
+        username: str,
+        *,
+        email: str = "",
+        subject: str = "",
+        display_name: str = "",
+        role: str = "guest",
+        status: str = "approved",
+    ) -> None:
+        tenant_id = (tenant_id or "").strip()[:64]
+        username = (username or "").strip().lower()[:128]
+        if not tenant_id or not username:
+            raise ValueError("user")
+        role = role if role in ROLES else "guest"
+        self.ensure_tenant(tenant_id)
+        now = _utc()
+        with closing(sqlite3.connect(str(self.path), timeout=5)) as conn:
             conn.execute(
-                """INSERT INTO users (tenant_id, username, subject, display_name, updated_at)
-                   VALUES (?,?,?,?,?)
+                """INSERT INTO users
+                   (tenant_id, username, email, subject, display_name, role, status, created_at, updated_at)
+                   VALUES (?,?,?,?,?,?,?,?,?)
                    ON CONFLICT(tenant_id, username) DO UPDATE SET
-                     subject=excluded.subject,
-                     display_name=excluded.display_name,
-                     updated_at=excluded.updated_at""",
-                (tenant_id, username, subject, display_name or username, now),
+                     email=excluded.email, subject=excluded.subject,
+                     display_name=excluded.display_name, role=excluded.role,
+                     status=excluded.status, updated_at=excluded.updated_at""",
+                (tenant_id, username, (email or "").strip().lower()[:200], subject[:200],
+                 (display_name or username)[:120], role, status, now, now),
             )
             conn.commit()
+
+    def get_user(self, tenant_id: str, username: str) -> dict[str, Any] | None:
+        with closing(sqlite3.connect(str(self.path), timeout=5)) as conn:
+            conn.row_factory = sqlite3.Row
+            row = conn.execute(
+                """SELECT tenant_id, username, email, subject, display_name, role, status, created_at, updated_at
+                   FROM users WHERE tenant_id=? AND username=?""",
+                (tenant_id, username.lower()),
+            ).fetchone()
+        return dict(row) if row else None
+
+    def find_user(self, identifier: str) -> dict[str, Any] | None:
+        ident = (identifier or "").strip().lower()
+        if not ident:
+            return None
+        with closing(sqlite3.connect(str(self.path), timeout=5)) as conn:
+            conn.row_factory = sqlite3.Row
+            row = conn.execute(
+                """SELECT tenant_id, username, email, subject, display_name, role, status, created_at, updated_at
+                   FROM users WHERE lower(email)=? OR lower(username)=?
+                   ORDER BY CASE WHEN lower(email)=? THEN 0 ELSE 1 END LIMIT 1""",
+                (ident, ident, ident),
+            ).fetchone()
+        return dict(row) if row else None
+
+    def list_users(self, tenant_id: str | None = None) -> list[dict[str, Any]]:
+        with closing(sqlite3.connect(str(self.path), timeout=5)) as conn:
+            conn.row_factory = sqlite3.Row
+            if tenant_id:
+                rows = conn.execute(
+                    """SELECT tenant_id, username, email, display_name, role, status, created_at, updated_at
+                       FROM users WHERE tenant_id=? ORDER BY username""",
+                    (tenant_id,),
+                ).fetchall()
+            else:
+                rows = conn.execute(
+                    """SELECT tenant_id, username, email, display_name, role, status, created_at, updated_at
+                       FROM users ORDER BY tenant_id, username"""
+                ).fetchall()
+        return [dict(row) for row in rows]
+
+    def list_tenants(self) -> list[dict[str, Any]]:
+        with closing(sqlite3.connect(str(self.path), timeout=5)) as conn:
+            conn.row_factory = sqlite3.Row
+            rows = conn.execute(
+                "SELECT tenant_id, name, kind, created_at FROM tenants ORDER BY tenant_id"
+            ).fetchall()
+        return [dict(row) for row in rows]
+
+    def resolve_login_user(
+        self,
+        *,
+        provider: str,
+        email: str = "",
+        username: str = "",
+        subject: str = "",
+        display_name: str = "",
+    ) -> dict[str, Any]:
+        """Map an authenticated identity to admin, pre-provisioned employee or isolated guest."""
+        email = (email or "").strip().lower()
+        username = (username or email.split("@")[0] or subject or "user").strip().lower()[:128]
+        admin_emails = _csv("RALFI_ADMIN_EMAILS")
+        admin_usernames = _csv("RALFI_ADMIN_USERNAMES")
+        is_admin = (email and email in admin_emails) or (username and username in admin_usernames)
+        if is_admin:
+            tenant_id = os.getenv("RALFI_ADMIN_TENANT", "innerchispa").strip()[:64] or "innerchispa"
+            self.ensure_tenant(tenant_id, "InnerChispa", "company")
+            self.ensure_user(
+                tenant_id, username, email=email, subject=subject,
+                display_name=display_name or username, role="admin", status="approved",
+            )
+            return {
+                "username": username,
+                "name": display_name or username,
+                "email": email,
+                "provider": provider,
+                "role": "admin",
+                "tenant_id": tenant_id,
+                "is_admin": True,
+                "memory_allowed": True,
+                "mcp_allowed": _truthy("FLASHOPS_MCP_ENABLED"),
+            }
+
+        existing = self.find_user(email) or self.find_user(username)
+        if existing and existing.get("status") == "approved" and existing.get("role") == "employee":
+            return {
+                "username": existing["username"],
+                "name": existing.get("display_name") or existing["username"],
+                "email": existing.get("email") or email,
+                "provider": provider,
+                "role": "employee",
+                "tenant_id": existing["tenant_id"],
+                "is_admin": False,
+                "memory_allowed": False,
+                "mcp_allowed": False,
+            }
+
+        identity_key = email or username or subject
+        guest_tenant = "guest_" + hashlib.sha256(identity_key.encode("utf-8")).hexdigest()[:16]
+        guest_user = "guest_" + hashlib.sha256(identity_key.encode("utf-8")).hexdigest()[:12]
+        self.ensure_tenant(guest_tenant, "Invitado", "guest")
+        self.ensure_user(
+            guest_tenant, guest_user, email=email, subject=subject,
+            display_name=display_name or "Invitado", role="guest", status="approved",
+        )
+        return {
+            "username": guest_user,
+            "name": display_name or "Invitado",
+            "email": email,
+            "provider": provider,
+            "role": "guest",
+            "tenant_id": guest_tenant,
+            "is_admin": False,
+            "memory_allowed": False,
+            "mcp_allowed": False,
+        }
 
     def list_conversations(self, tenant_id: str, username: str, *, limit: int = 40) -> list[dict[str, Any]]:
         with closing(sqlite3.connect(str(self.path), timeout=5)) as conn:
@@ -86,7 +317,7 @@ class TenantStore:
                    WHERE tenant_id=? AND username=? ORDER BY updated_at DESC LIMIT ?""",
                 (tenant_id, username, limit),
             ).fetchall()
-        return [dict(r) for r in rows]
+        return [dict(row) for row in rows]
 
     def create_conversation(self, tenant_id: str, username: str, title: str = "") -> dict[str, Any]:
         cid = "conv_" + secrets.token_urlsafe(16)
@@ -169,3 +400,121 @@ class TenantStore:
                 (_utc(), conversation_id),
             )
             conn.commit()
+
+    # --- production file library -------------------------------------------------
+
+    def store_file(
+        self,
+        tenant_id: str,
+        uploaded_by: str,
+        *,
+        name: str,
+        kind: str,
+        mime: str,
+        chars: int,
+        truncated: bool,
+        text: str,
+    ) -> dict[str, Any]:
+        file_id = "file_" + secrets.token_urlsafe(18)
+        now = _utc()
+        with closing(sqlite3.connect(str(self.path), timeout=5)) as conn:
+            conn.execute(
+                """INSERT INTO files
+                   (id, tenant_id, uploaded_by, name, kind, mime, chars, truncated, text, created_at)
+                   VALUES (?,?,?,?,?,?,?,?,?,?)""",
+                (file_id, tenant_id, uploaded_by, name[:120], kind[:30], mime[:100],
+                 int(chars), 1 if truncated else 0, text[:12000], now),
+            )
+            conn.commit()
+        return {
+            "id": file_id, "tenant_id": tenant_id, "uploaded_by": uploaded_by,
+            "name": name[:120], "kind": kind[:30], "chars": int(chars),
+            "truncated": bool(truncated), "created_at": now,
+        }
+
+    def get_file(self, file_id: str) -> dict[str, Any] | None:
+        with closing(sqlite3.connect(str(self.path), timeout=5)) as conn:
+            conn.row_factory = sqlite3.Row
+            row = conn.execute(
+                """SELECT id, tenant_id, uploaded_by, name, kind, mime, chars, truncated, text, created_at
+                   FROM files WHERE id=?""",
+                (file_id,),
+            ).fetchone()
+        return dict(row) if row else None
+
+    def list_files_for_user(self, user: dict[str, Any], *, limit: int = 100) -> list[dict[str, Any]]:
+        role = user.get("role")
+        tenant_id = user.get("tenant_id")
+        username = user.get("username")
+        with closing(sqlite3.connect(str(self.path), timeout=5)) as conn:
+            conn.row_factory = sqlite3.Row
+            if role == "admin":
+                rows = conn.execute(
+                    """SELECT id, tenant_id, uploaded_by, name, kind, chars, truncated, created_at
+                       FROM files ORDER BY created_at DESC LIMIT ?""",
+                    (limit,),
+                ).fetchall()
+            else:
+                rows = conn.execute(
+                    """SELECT DISTINCT f.id, f.tenant_id, f.uploaded_by, f.name, f.kind, f.chars,
+                              f.truncated, f.created_at
+                       FROM files f
+                       LEFT JOIN file_assignments a
+                         ON a.file_id=f.id AND a.tenant_id=f.tenant_id AND a.username=?
+                       WHERE f.tenant_id=? AND (f.uploaded_by=? OR a.username=?)
+                       ORDER BY f.created_at DESC LIMIT ?""",
+                    (username, tenant_id, username, username, limit),
+                ).fetchall()
+            out = []
+            for row in rows:
+                item = _meta(row)
+                assignments = conn.execute(
+                    "SELECT username FROM file_assignments WHERE file_id=? AND tenant_id=? ORDER BY username",
+                    (row["id"], row["tenant_id"]),
+                ).fetchall()
+                item["assigned_to"] = [a[0] for a in assignments]
+                out.append(item)
+        return out
+
+    def can_access_file(self, user: dict[str, Any], file_row: dict[str, Any] | None) -> bool:
+        if not file_row:
+            return False
+        if user.get("role") == "admin":
+            return True
+        if file_row.get("tenant_id") != user.get("tenant_id"):
+            return False
+        if file_row.get("uploaded_by") == user.get("username"):
+            return True
+        with closing(sqlite3.connect(str(self.path), timeout=5)) as conn:
+            ok = conn.execute(
+                "SELECT 1 FROM file_assignments WHERE file_id=? AND tenant_id=? AND username=?",
+                (file_row["id"], file_row["tenant_id"], user.get("username")),
+            ).fetchone()
+        return bool(ok)
+
+    def assign_file(self, file_id: str, usernames: list[str], assigned_by: str) -> list[str]:
+        file_row = self.get_file(file_id)
+        if not file_row:
+            raise KeyError("file_not_found")
+        tenant_id = file_row["tenant_id"]
+        cleaned = []
+        for raw in usernames:
+            username = str(raw or "").strip().lower()[:128]
+            if not username:
+                continue
+            user = self.get_user(tenant_id, username)
+            if not user or user.get("role") not in {"employee", "admin"}:
+                raise ValueError("assignee_not_in_tenant")
+            cleaned.append(username)
+        cleaned = sorted(set(cleaned))
+        with closing(sqlite3.connect(str(self.path), timeout=5)) as conn:
+            conn.execute("DELETE FROM file_assignments WHERE file_id=? AND tenant_id=?", (file_id, tenant_id))
+            now = _utc()
+            for username in cleaned:
+                conn.execute(
+                    """INSERT INTO file_assignments (file_id, tenant_id, username, assigned_by, created_at)
+                       VALUES (?,?,?,?,?)""",
+                    (file_id, tenant_id, username, assigned_by, now),
+                )
+            conn.commit()
+        return cleaned

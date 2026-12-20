@@ -1,4 +1,37 @@
-# Ralfi IA front-end, local voice and InnerOS OAuth
+# Ralfi IA front-end, voz local, OAuth, Google, tenants y Nexus
+
+## Estado vigente v0.9 (20 diciembre 2026)
+
+- **Dos superficies:** `flashops.pcdoctor.ai` (jueces, anónima, Nexus Auto por
+  defecto) y `ralfi.pcdoctor.ai` (producción con login obligatorio).
+- **Proveedores de identidad:** InnerAuth OAuth2/PKCE y Google OAuth. La sesión
+  reporta `providers.inneros=true` y `providers.google=true`.
+- **Roles:** `admin` (tenant `innerchispa`, acceso total a archivos y catálogo),
+  `employee` (tenant y archivos asignados) y `guest` (tenant aislado, sin
+  memoria ni archivos de empresa). El admin se define solo con
+  `RALFI_ADMIN_EMAILS` / `RALFI_ADMIN_USERNAMES`; no hay bypass hardcodeado.
+- **Modelos:** jueces ven 4 opciones con `nexus-auto` por defecto; el admin de
+  producción ve 33 modelos (30 Nexus + 3 locales) y puede elegir cualquiera.
+  Empleados e invitados no ven Nexus directo.
+- **Privacidad de inferencia:** memoria autenticada y archivos adjuntos solo con
+  modelos locales. Si el modelo es Nexus, el servidor rechaza esa combinación
+  con `private_context_requires_local_model`. Nexus usa solo persona pública.
+- **Personalidad:** la sesión incluye `persona` (`id=ralphi-ia-v1`, `scope`,
+  `owner_profile`, rasgos públicos). La capa privada del fundador se carga
+  únicamente para admin en producción desde `RALFI_PERSONA_FILE` (0600) y
+  nunca se envía a Nexus ni se devuelve por API. Ver
+  [RALFI_PERSONA.md](RALFI_PERSONA.md).
+- **UI:** insignia «Ralfi IA · voz directa, criterio de sistemas» o «perfil
+  fundador activo»; tarjeta de personalidad en Ajustes; chat `chat-active` con
+  input sticky; responsive 390×844 y escritorio.
+- **Endpoints admin:** `GET/POST /api/admin/users`,
+  `POST /api/admin/files/assign`, `GET /api/live/files` y conversaciones
+  persistentes por tenant.
+- **Verificación:** 112 tests offline OK; navegador real en jueces con Nexus
+  Auto; producción cargó en Chrome con ambos botones de login. El login manual
+  con las cuentas reales de Rafael queda pendiente de aceptación humana.
+
+## Histórico v0.7 — front-end, voz local y InnerAuth
 
 The public front door is **https://flashops.pcdoctor.ai/** (`service/live_app.py`
 and `static/live.*`). The legacy `/chat` task console and `/evidence` archive

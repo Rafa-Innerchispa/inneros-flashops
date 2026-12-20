@@ -246,8 +246,7 @@ def extract_file(raw, mime, raw_name):
             ".cs", ".go", ".rs", ".rb", ".php", ".vue", ".svelte",
         } else "Texto"
     else:
-        text = f"[Archivo {name} tipo {mime}, {len(raw)} bytes; sin extractor textual]"
-        kind = "Binario"
+        raise ValueError("unsupported_file_type")
     text = text.replace("\r\n", "\n").replace("\r", "\n").strip()
     if not text:
         raise ValueError("empty_file")
@@ -256,23 +255,48 @@ def extract_file(raw, mime, raw_name):
             "chars": len(text), "truncated": truncated, "local": True}
 
 
-def memory_context(token, query):
+def memory_context(token, query, provider="InnerOS"):
     if not token or not isinstance(query, str) or not query.strip() or len(query) > 1000:
         raise PermissionError("identity_required")
     from raphiia_openai import oauth_store, voice_auth, daily_memory
     from raphiia_openai.settings import RALFIA_OWNER_ID
-    principal = oauth_store.validate_access_token(token)
-    if not principal or principal.get("client_id") != os.environ.get("RALFI_SURFACE_CLIENT_ID"):
-        raise PermissionError("identity_required")
-    scopes = set(str(principal.get("scope") or "").split())
-    if not {"ralfia:read", "ralfia:memory:read"}.issubset(scopes):
-        raise PermissionError("memory_scope_required")
-    username = str(principal.get("username") or "")
-    profile = voice_auth._db()[voice_auth.COL_VOICE_USERS].find_one({"username": username}, {"_id": 0}) or {}
-    if profile.get("status") != "approved":
-        raise PermissionError("approval_required")
-    is_owner = username.lower() in {"rafagye", "rlopez"} and profile.get("owner_id") == RALFIA_OWNER_ID
-    allow_private = is_owner and "ralfia:private_memory" in scopes
+    provider = (provider or "InnerOS").strip().lower()
+    if provider == "google":
+        req = urllib.request.Request(
+            "https://www.googleapis.com/oauth2/v3/userinfo",
+            headers={"Accept": "application/json", "Authorization": "Bearer " + token},
+        )
+        try:
+            with urllib.request.urlopen(req, timeout=15) as response:
+                info = json.loads(response.read(65536))
+        except Exception as exc:
+            raise PermissionError("identity_required") from exc
+        email = str(info.get("email") or "").strip().lower()
+        verified = info.get("email_verified", False)
+        admins = {part.strip().lower() for part in os.getenv("RALFI_ADMIN_EMAILS", "").split(",") if part.strip()}
+        if not email or verified not in (True, "true", "True", 1) or email not in admins:
+            raise PermissionError("admin_required")
+        username = email
+        is_owner = True
+        allow_private = True
+    else:
+        principal = oauth_store.validate_access_token(token)
+        if not principal or principal.get("client_id") != os.environ.get("RALFI_SURFACE_CLIENT_ID"):
+            raise PermissionError("identity_required")
+        scopes = set(str(principal.get("scope") or "").split())
+        if not {"ralfia:read", "ralfia:memory:read"}.issubset(scopes):
+            raise PermissionError("memory_scope_required")
+        username = str(principal.get("username") or "")
+        profile = voice_auth._db()[voice_auth.COL_VOICE_USERS].find_one({"username": username}, {"_id": 0}) or {}
+        if profile.get("status") != "approved":
+            raise PermissionError("approval_required")
+        admin_usernames = {
+            part.strip().lower()
+            for part in os.getenv("RALFI_ADMIN_USERNAMES", "").split(",")
+            if part.strip()
+        }
+        is_owner = username.lower() in admin_usernames and profile.get("owner_id") == RALFIA_OWNER_ID
+        allow_private = is_owner and "ralfia:private_memory" in scopes
     privacy = ["PUBLIC", "PROJECT", "INTERNAL_WORK"] + (["PRIVATE_PERSONAL"] if allow_private else [])
     payload = {"query": query, "actor": "RAFAEL" if is_owner else username.upper(),
                "allowed_privacy": privacy, "limit": 4}
@@ -318,7 +342,8 @@ class Handler(BaseHTTPRequestHandler):
             if path == "/memory":
                 bearer = self.headers.get("Authorization", "")
                 token = bearer[7:] if bearer.startswith("Bearer ") else ""
-                self.out(200, memory_context(token, json.loads(raw).get("query")))
+                provider = self.headers.get("X-Auth-Provider", "InnerOS")
+                self.out(200, memory_context(token, json.loads(raw).get("query"), provider=provider))
                 return
             if path == "/extract":
                 if not FILE_LOCK.acquire(blocking=False):

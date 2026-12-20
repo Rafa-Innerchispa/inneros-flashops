@@ -4,6 +4,9 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
+from service import auth
+from service import live_app
+from service.inneros_identity import GoogleIdentity, InnerOSIdentity
 from service.surface import capabilities, is_judge
 from service.tenant_store import TenantStore
 
@@ -21,10 +24,166 @@ class TenantStoreTests(unittest.TestCase):
     def test_conversation_roundtrip(self):
         with tempfile.TemporaryDirectory() as tmp:
             store = TenantStore(Path(tmp) / "t.db")
-            store.ensure_user("user_rafagye", "rafagye", display_name="Rafael")
-            conv = store.create_conversation("user_rafagye", "rafagye", "Test")
-            store.append_message(conv["id"], "user_rafagye", "rafagye", "user", "hola")
-            store.append_message(conv["id"], "user_rafagye", "rafagye", "assistant", "hola!")
-            msgs = store.get_messages(conv["id"], "user_rafagye", "rafagye")
+            store.ensure_user("user_admin", "admin", display_name="Admin")
+            conv = store.create_conversation("user_admin", "admin", "Test")
+            store.append_message(conv["id"], "user_admin", "admin", "user", "hola")
+            store.append_message(conv["id"], "user_admin", "admin", "assistant", "hola!")
+            msgs = store.get_messages(conv["id"], "user_admin", "admin")
             self.assertEqual(len(msgs), 2)
             self.assertEqual(msgs[0]["content"], "hola")
+
+    def test_admin_employee_guest_roles_and_assigned_files(self):
+        env = {
+            "RALFI_ADMIN_EMAILS": "admin@example.test,owner@example.test",
+            "RALFI_ADMIN_USERNAMES": "admin,owner",
+            "RALFI_ADMIN_TENANT": "innerchispa",
+        }
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.dict(os.environ, env, clear=False):
+            store = TenantStore(Path(tmp) / "t.db")
+            admin = store.resolve_login_user(provider="Google", email="admin@example.test",
+                                              username="admin@example.test", display_name="Admin")
+            self.assertEqual(admin["role"], "admin")
+            self.assertEqual(admin["tenant_id"], "innerchispa")
+            self.assertTrue(admin["memory_allowed"])
+
+            store.ensure_tenant("acme", "Acme", "company")
+            store.ensure_user("acme", "empleado1", email="emp@acme.test",
+                              display_name="Empleado", role="employee", status="approved")
+            employee = store.resolve_login_user(provider="Google", email="emp@acme.test",
+                                                 username="emp@acme.test")
+            self.assertEqual(employee["role"], "employee")
+            self.assertEqual(employee["tenant_id"], "acme")
+            guest = store.resolve_login_user(provider="Google", email="otro@gmail.com",
+                                              username="otro@gmail.com")
+            self.assertEqual(guest["role"], "guest")
+            self.assertFalse(guest["memory_allowed"])
+
+            company_file = store.store_file(
+                "acme", "admin1", name="manual.pdf", kind="PDF", mime="application/pdf",
+                chars=5, truncated=False, text="manual secreto")
+            other_file = store.store_file(
+                "acme", "admin1", name="privado.txt", kind="Texto", mime="text/plain",
+                chars=6, truncated=False, text="no asignado")
+            self.assertEqual(store.list_files_for_user(employee), [])
+            store.assign_file(company_file["id"], ["empleado1"], "admin1")
+            names = [row["name"] for row in store.list_files_for_user(employee)]
+            self.assertEqual(names, ["manual.pdf"])
+            self.assertTrue(store.can_access_file(employee, store.get_file(company_file["id"])))
+            self.assertFalse(store.can_access_file(employee, store.get_file(other_file["id"])))
+            self.assertEqual(store.list_files_for_user(guest), [])
+            self.assertTrue(store.can_access_file(admin, store.get_file(other_file["id"])))
+
+
+class ProductionIdentityTests(unittest.TestCase):
+    def test_google_begin_uses_pkce_and_configured_redirect(self):
+        env = {
+            "FLASHOPS_SESSION_SECRET": "s" * 40,
+            "FLASHOPS_GOOGLE_CLIENT_ID": "google-client",
+            "FLASHOPS_GOOGLE_CLIENT_SECRET": "google-secret",
+            "FLASHOPS_GOOGLE_REDIRECT_URI": "https://ralfi.pcdoctor.ai/api/auth/google/callback",
+        }
+        with mock.patch.dict(os.environ, env, clear=False):
+            url, cookie = GoogleIdentity().begin()
+        self.assertIn("accounts.google.com/o/oauth2/v2/auth", url)
+        self.assertIn("client_id=google-client", url)
+        self.assertIn("code_challenge_method=S256", url)
+        self.assertIn("ralfi.pcdoctor.ai", url)
+        self.assertIn("flashops_oauth_flow=", cookie)
+
+    def test_inneros_exchange_maps_admin_role(self):
+        env = {
+            "FLASHOPS_OIDC_CLIENT_ID": "cid",
+            "FLASHOPS_OIDC_REDIRECT_URI": "https://ralfi.pcdoctor.ai/api/auth/callback",
+            "FLASHOPS_INNERAUTH_INTERNAL_URL": "http://127.0.0.1:8103",
+            "RALFI_ADMIN_EMAILS": "admin@example.test",
+            "RALFI_ADMIN_USERNAMES": "admin",
+            "RALFI_ADMIN_TENANT": "innerchispa",
+        }
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.dict(os.environ, env, clear=False):
+            store = TenantStore(Path(tmp) / "t.db")
+            identity = InnerOSIdentity(store)
+            responses = [
+                {"access_token": "tok", "expires_in": 900},
+                {"sub": "user_admin", "preferred_username": "admin", "name": "Admin",
+                 "email": "admin@example.test", "scopes": ["ralfia:read", "ralfia:memory:read"]},
+            ]
+            with mock.patch.object(InnerOSIdentity, "_json", side_effect=responses):
+                profile = identity.exchange("code", "state", verifier="verifier")
+        self.assertEqual(profile["user"]["role"], "admin")
+        self.assertEqual(profile["user"]["tenant_id"], "innerchispa")
+        self.assertTrue(profile["user"]["memory_allowed"])
+
+    def test_google_exchange_requires_verified_email_and_maps_admin(self):
+        env = {
+            "FLASHOPS_GOOGLE_CLIENT_ID": "gid",
+            "FLASHOPS_GOOGLE_CLIENT_SECRET": "gsecret",
+            "FLASHOPS_GOOGLE_REDIRECT_URI": "https://ralfi.pcdoctor.ai/api/auth/google/callback",
+            "RALFI_ADMIN_EMAILS": "owner@example.test",
+            "RALFI_ADMIN_USERNAMES": "owner",
+            "RALFI_ADMIN_TENANT": "innerchispa",
+        }
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.dict(os.environ, env, clear=False):
+            store = TenantStore(Path(tmp) / "t.db")
+            identity = GoogleIdentity(store)
+            responses = [
+                {"access_token": "gtok", "expires_in": 3600},
+                {"email": "owner@example.test", "email_verified": True, "name": "Owner", "sub": "g-1"},
+            ]
+            with mock.patch.object(GoogleIdentity, "_json", side_effect=responses):
+                profile = identity.exchange("code", "state", verifier="verifier")
+            self.assertEqual(profile["user"]["role"], "admin")
+            self.assertEqual(profile["user"]["tenant_id"], "innerchispa")
+            with mock.patch.object(GoogleIdentity, "_json",
+                                   side_effect=[{"access_token": "gtok"},
+                                                {"email": "x@example.com", "email_verified": False}]):
+                with self.assertRaises(auth.AuthError):
+                    identity.exchange("code", "state", verifier="verifier")
+
+
+class NexusCatalogTests(unittest.TestCase):
+    def test_judge_defaults_to_nexus_auto_and_admin_sees_all_models(self):
+        env = {"FLASHOPS_NEXUS_ENABLED": "1", "FIREWORKS_API_KEY": "test-nexus-key"}
+        with mock.patch.dict(os.environ, env, clear=False):
+            judge_ids = [m["id"] for m in live_app.public_models(None)]
+            admin_ids = [m["id"] for m in live_app.public_models({"is_admin": True})]
+            employee_ids = [m["id"] for m in live_app.public_models({"is_admin": False})]
+            self.assertIn("nexus-auto", judge_ids)
+            self.assertNotIn("accounts/fireworks/models/glm-5p3-flash", judge_ids)
+            self.assertIn("accounts/fireworks/models/glm-5p3-flash", admin_ids)
+            self.assertGreaterEqual(len([i for i in admin_ids if i.startswith("accounts/fireworks/")]), 29)
+            self.assertIn("nexus-auto", employee_ids)
+            self.assertNotIn("accounts/fireworks/models/glm-5p3-flash", employee_ids)
+            self.assertEqual(live_app.default_model(None), "nexus-auto")
+            self.assertEqual(live_app.default_model({"is_admin": True}), "nexus-auto")
+            self.assertEqual(live_app.default_model({"is_admin": False}), "auto")
+
+    def test_inneros_identity_fallback_never_grants_admin(self):
+        env = {
+            "FLASHOPS_OIDC_CLIENT_ID": "cid",
+            "FLASHOPS_OIDC_REDIRECT_URI": "https://ralfi.pcdoctor.ai/api/auth/callback",
+            "FLASHOPS_INNERAUTH_INTERNAL_URL": "http://127.0.0.1:8103",
+        }
+        with mock.patch.dict(os.environ, env, clear=False):
+            identity = InnerOSIdentity(resolver=None)
+            responses = [
+                {"access_token": "tok", "expires_in": 900},
+                {"sub": "user_admin", "preferred_username": "admin", "name": "Admin",
+                 "email": "admin@example.test", "scopes": ["ralfia:read", "ralfia:memory:read"]},
+            ]
+            with mock.patch.object(InnerOSIdentity, "_json", side_effect=responses):
+                profile = identity.exchange("code", "state", verifier="verifier")
+        self.assertEqual(profile["user"]["role"], "user")
+        self.assertFalse(profile["user"]["is_admin"])
+
+    def test_manager_rejects_admin_only_model_for_non_admin(self):
+        env = {"FLASHOPS_NEXUS_ENABLED": "1", "FIREWORKS_API_KEY": "test-nexus-key"}
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.dict(os.environ, env, clear=False):
+            manager = live_app.LiveManager(Path(tmp) / "q.sqlite3")
+            with self.assertRaises(live_app.Denied) as caught:
+                manager.submit(
+                    "owner", "test", "es", "127.0.0.1",
+                    model_id="accounts/fireworks/models/glm-5p3-flash",
+                    identity_profile={"user": {"is_admin": False}},
+                )
+        self.assertEqual(caught.exception.status, 403)
+        self.assertEqual(caught.exception.code, "model_not_allowed")

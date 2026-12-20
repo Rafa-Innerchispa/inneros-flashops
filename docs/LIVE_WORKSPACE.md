@@ -1,4 +1,37 @@
-# v0.7 — Ralfi IA live: 3D workspace, local models, files, voice and memory
+# v0.9 — Ralfi IA live: Nexus por defecto, tenants, Google y personalidad
+
+**Jueces:** https://flashops.pcdoctor.ai/ · **Producción:** https://ralfi.pcdoctor.ai/
+
+## Estado vigente v0.9 (20 diciembre 2026)
+
+- **Jueces:** `FLASHOPS_SURFACE=judge`, sin login ni memoria, con **Nexus Auto
+  por defecto**. `GET /api/live/session` devuelve
+  `default_model=nexus-auto`, `nexus_available=true`, 4 modelos
+  (`auto`, `qwen3-coder-30b`, `qwen2.5-coder-7b`, `nexus-auto`) y
+  `persona.scope=public`. Una consulta real completó por
+  `deepseek-v4p1-flash-1214-ultrafast` con la voz pública de Ralfi IA.
+- **Producción:** `FLASHOPS_SURFACE=production` en `ralfi.pcdoctor.ai`.
+  Login obligatorio con InnerAuth y Google; tenants y archivos en SQLite.
+  Admin en tenant `innerchispa`; empleados solo con archivos asignados;
+  invitados aislados sin memoria ni archivos de empresa.
+- **Catálogo admin:** 33 modelos = 30 Nexus + 3 locales; `nexus-auto` por
+  defecto. Los no-admin no ven modelos Nexus directos.
+- **Personalidad:** `ralphi-ia-v1` se inyecta en cada turno. Capa pública segura
+  para jueces/invitados/empleados; capa privada del fundador solo para admin en
+  modelos locales. Nexus nunca recibe la capa privada, memoria ni adjuntos.
+  Ver [RALFI_PERSONA.md](RALFI_PERSONA.md).
+- **UI:** orbe/planeta con anillos y paralaje, hero «Menos ruido. Más claridad.»,
+  insignia de personalidad activa, tarjeta de rasgos en Ajustes, chat con input
+  siempre visible y responsive verificado a 390×844 y escritorio.
+- **Seguridad:** se eliminaron usuarios admin hardcodeados; los roles elevados
+  salen solo de variables privadas. Memoria/archivos con Nexus se rechazan en
+  handler y manager; fallback de identidad falla cerrado. Suite offline
+  **112 tests OK**.
+- **Estado DNS:** `ralfi.pcdoctor.ai` resolvió y cargó en Chrome; Cloudflare
+  DoH devuelve los IPs del túnel. Algunos resolvers locales conservaron caché
+  negativa; no se modificó DNS ni Cloudflare en esta iteración.
+
+## Histórico v0.7 — 3D workspace, modelos locales, archivos, voz y memoria
 
 **Public entry:** https://flashops.pcdoctor.ai/
 

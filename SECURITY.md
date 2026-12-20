@@ -1,5 +1,37 @@
 # Security notes
 
+## Estado vigente v0.9 (20 diciembre 2026)
+
+**Dos superficies aisladas:** jueces (`flashops.pcdoctor.ai`) y producción
+(`ralfi.pcdoctor.ai`). Jueces es anónima, sin memoria ni archivos persistentes,
+con Nexus Auto por defecto y persona pública. Producción exige login InnerAuth
+o Google y aplica tenants/roles en SQLite.
+
+- **Autorización de modelos:** el handler y `LiveManager.submit` aplican la misma
+  lista permitida. Admin de producción ve 33 modelos (30 Nexus + 3 locales);
+  jueces ven `nexus-auto` y los 3 locales; empleados/invitados no ven Nexus
+  directo. Un `model_id` admin-only enviado por no-admin devuelve 403.
+- **Frontera de nube:** memoria autenticada y texto de archivos adjuntos nunca
+  salen hacia Nexus. Se rechazan en el handler y en inferencia con
+  `private_context_requires_local_model`. Nexus recibe únicamente pregunta,
+  historial acotado y persona pública.
+- **Persona:** capa pública en código; capa privada solo para admin desde
+  `RALFI_PERSONA_FILE` modo 0600 fuera de Git. La capa privada no se envía a
+  Nexus, no se devuelve por API y no se carga para jueces, invitados o
+  empleados.
+- **Identidad:** no hay usernames admin hardcodeados. El rol elevado se resuelve
+  únicamente por variables privadas o registro pre-aprobado. El fallback de
+  `InnerOSIdentity` falla cerrado con rol no-admin.
+- **Tenants y archivos:** admin accede a archivos; empleado solo a los asignados
+  de su tenant; invitado queda en tenant aislado sin archivos de empresa. Las
+  asignaciones y consultas incluyen `tenant_id`.
+- **Secretos:** `production.env`, `nexus.key`, `persona.owner.json` y SQLite no
+  están en Git. Escaneo de secretos/emails reales: limpio. No se tocaron AWS,
+  Stripe, Commerce, Baires ni DNS/Cloudflare en esta iteración.
+- **Verificación:** suite offline **112 tests OK**; `node --check`,
+  `compileall`, `git diff --check` y escaneo limpio. No constituye pentest
+  externo ni garantía de invulnerabilidad.
+
 ## Scope
 
 **v0.7 live deployment:** `service.live_app` exposes Ralfi IA over an allowlisted

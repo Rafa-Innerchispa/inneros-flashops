@@ -117,12 +117,15 @@ class RalfiBridgeTests(unittest.TestCase):
         seen = []
         principal = {"client_id": "flashops-client",
                      "scope": "ralfia:read ralfia:memory:read ralfia:private_memory",
-                     "username": "rafagye"}
+                     "username": "owner"}
         profile = {"status": "approved", "owner_id": "RAFAEL"}
         items = [{"memory_id": "private", "title": "Private", "body": "owner context",
                   "privacy_scope": "PRIVATE_PERSONAL"}]
         modules = self.fake_memory_modules(principal, profile, items, seen)
-        with mock.patch.dict(os.environ, {"RALFI_SURFACE_CLIENT_ID": "flashops-client"}):
+        with mock.patch.dict(os.environ, {
+            "RALFI_SURFACE_CLIENT_ID": "flashops-client",
+            "RALFI_ADMIN_USERNAMES": "owner",
+        }):
             with mock.patch.dict(sys.modules, modules):
                 result = ralfi_bridge.memory_context("token", "FlashOps")
         self.assertEqual(result["sources"][0]["id"], "private")
