@@ -13,13 +13,18 @@ login InnerAuth o Google, aplica tenants y da al admin acceso a los **33
 modelos** disponibles (30 Nexus + 3 locales). Ralfi IA aplica la persona curada
 `ralphi-ia-v1`: capa pública segura para jueces/invitados/empleados y capa
 privada del fundador solo para admin en inferencia local. Memoria autenticada y
-adjuntos nunca se envían a Nexus. La UI incluye orbe/planeta 3D, chat con input
-siempre visible, archivos, voz local y responsive móvil.
+adjuntos nunca se envían a Nexus. La UI abre en **inglés por defecto** con
+conmutador a español (la preferencia se guarda en el navegador), e incluye
+orbe/planeta 3D, chat con input siempre visible, archivos, voz local y
+responsive móvil.
 Ver [RALFI_PERSONA.md](docs/RALFI_PERSONA.md) y
 [Live workspace, voz, identidad y mediciones](docs/LIVE_WORKSPACE.md).
 Producción incluye proyectos, chats persistentes con recuperación automática,
 reconocimiento local de imágenes y videos cortos, y límites explícitos de
 contexto. Ver [PROJECTS_AND_CONTEXT.md](docs/PROJECTS_AND_CONTEXT.md).
+Incluye además una fábrica de tenants Second Brain con entitlements y rol
+`tenant_admin`, y un gateway MCP propietario acotado con perfil `ralfi_owner`
+(27 herramientas: coordinación, capacidades, búsqueda Notion y Bright Data).
 The private `/chat` workspace now has a minimal v0.4 product view with
 technical controls behind **Detalles**. See
 [Public experience and trust boundaries](docs/PUBLIC_EXPERIENCE.md).
@@ -44,11 +49,13 @@ all allow it.
 | **Incident pipeline** | Live host telemetry → alerts → local/cloud correlation → JSON hypothesis → human approval receipt → bounded remediation → before/after host verification | 15 Dec 2026 AMD receipts; 19 Dec live telemetry + local correlation on Intel; server-gate tests |
 | **Local-first ops router** | SQLite task queue → exclusive lease → local Qwen lane → validation → done/failed → stale-lease recovery | 18 Dec Challenge 03 run; 19/20 Dec live Ollama task; offline lifecycle demo |
 | **Budget guard** | Fail-closed Nexus gate: task opt-in + `FLASHOPS_NEXUS_AUTHORIZED=1` + key + daily/monthly/call limits + kill switch | Unit tests; real blocked fallback run; Fireworks support clarification |
-| **Ralfi IA live workspace** | Public root: living CSS 3D hero, fixed-top chat thread with internal scroll, local model selector (Auto/30B/7B), local file attachments (PDF/DOCX/text/code), browser recording → private Whisper small bridge, local Piper WAV output, InnerAuth OAuth PKCE login and explicit authorized-memory read | Public browser smoke; Qwen 7B file answer; Auto 30B history answer 7 tokens / 197 ms / 0 cloud; 97 offline tests |
+| **Ralfi IA live workspace** | Public judge root: English default + Spanish toggle, animated 3D planet/orbits, Nexus Auto default plus two local Qwen choices, fixed-top chat thread with internal scroll, local attachments, browser recording → private Whisper small bridge, local Piper WAV output. Production adds InnerAuth/Google OAuth admin, 33-model admin catalog, persistent projects/chats, local image/video understanding and explicit authorized-memory read | Public judge Nexus call 141 tokens / 1.161 s / `$0.000384`; Qwen 7B file answer; Auto 30B history answer 7 tokens / 197 ms / 0 cloud; 121 offline tests |
+| **Second Brain tenant factory** | Idempotent `provision_second_brain_tenant`, `tenant_entitlements` table, `tenant_admin` role, monthly Nexus/local/storage limits and `POST /api/admin/tenants`; existing tenants preserved | Production release v22 migration; offline tenant/entitlement tests; 121 offline tests OK |
+| **Owner MCP gateway** | Private `ralfi_owner` profile on loopback gateway `:8253` with 27 bounded tools: capabilities, coordination, Notion search and Bright Data web research; server-side owner token; local-model-only tool results | Bright Data real Google search returned 5 organic results; Notion search real; fake-model orchestrator tool loop verified; existing public `chatgpt_compact` gateway untouched |
 | **Chat Ops front-end** | `/chat`: animated glass task console over the same SQLite queue and router; modes Local, Auto (local → Nexus) and Nexus explicit; voice dictation + speech output; live lane/model/latency/token/cost cards; local-vs-Nexus savings view | Live AMD Qwen chat UI run; offline suite |
 | **OAuth / shared-deploy gate** | Optional OIDC authorization-code login compatible with Google or InnerAuth endpoints; signed HttpOnly session cookie, verified-email allowlist, signed state, PKCE S256, session rotation and Origin checks | Auth unit + server-gate tests; real InnerAuth + authorized-memory E2E on the live workspace |
 | **Evidence** | JSON receipts for approval and remediation; SQLite results; redacted measured evidence | `evidence/`, [Measured evidence](docs/MEASURED_EVIDENCE.md) |
-| **Demo** | `/` incident console, `/chat` task chat, `/ops` queue/budget dashboard, CLI, offline deterministic lifecycle demo | 71 offline tests; live local runs |
+| **Demo** | `/` incident console, `/chat` task chat, `/ops` queue/budget dashboard, CLI, offline deterministic lifecycle demo | 121 offline tests; live local runs |
 
 ## Architecture
 
@@ -330,7 +337,7 @@ src/flashops/        queue, budget, router, recovery, metrics, chat, ops_cli,
 service/             lanes, telemetry, bounded fault, incident/ops/chat API server
 static/              / incident console, /chat task chat, /ops dashboard
 scripts/             offline lifecycle demo, opt-in lane benchmark
-tests/               97 offline tests (unittest)
+tests/               121 offline tests (unittest)
 evidence/            redacted measured outputs
 docs/                architecture, timeline/provenance, economics, rubric map,
                      measured evidence, demo script, submission text, limits

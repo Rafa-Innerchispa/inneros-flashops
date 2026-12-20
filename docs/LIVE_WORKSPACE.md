@@ -4,6 +4,13 @@
 
 ## Estado vigente v0.9 (20 diciembre 2026)
 
+- **Corte v0.9.4 / releases v23:** la interfaz abre en **inglés por defecto**
+  con botón `ES` para español; la preferencia se guarda en `localStorage`
+  (`ralfi.lang`). Jueces sigue siendo público sin credenciales y con Nexus Auto
+  preseleccionado. Producción añade fábrica de tenants Second Brain
+  (`tenant_entitlements`, rol `tenant_admin`) y gateway MCP propietario
+  `ralfi_owner` (27 herramientas acotadas, resultados MCP solo en modelos
+  locales). Suite offline vigente: **121 tests OK**.
 - **Jueces:** `FLASHOPS_SURFACE=judge`, sin login ni memoria, con **Nexus Auto
   por defecto**. `GET /api/live/session` devuelve
   `default_model=nexus-auto`, `nexus_available=true`, 4 modelos

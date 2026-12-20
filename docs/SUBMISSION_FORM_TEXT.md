@@ -1,5 +1,40 @@
 # Submission form texts
 
+## FINAL v0.9.4 saved draft — 20 Dec 2026 20:10 UTC (NOT submitted)
+
+This is the latest text saved in the Fireworks draft and supersedes the older
+draft excerpts below. Historical sections are retained only as provenance.
+
+- **Judge access:** `https://flashops.pcdoctor.ai/` is public. Judges do **not**
+  need a username, password, API key or account. It opens in English by default
+  with an `ES` control for Spanish. `https://ralfi.pcdoctor.ai/` is the private
+  production/admin surface and is not shared with judges.
+- **Live project URL field:** `https://flashops.pcdoctor.ai/`.
+- **Project screenshot:** `flashops-judge-v23-english-20261220.png` — public
+  judge view in English, showing Nexus Auto selected, local alternatives,
+  animated planet/orbit scene, no login, no private data.
+
+### Project description — 180/180 characters
+
+> FlashOps gives ops teams evidence-backed incident decisions and local-first agent routing across Qwen, Fireworks Nexus and MCP tools, with human approval, tenants and budget gates.
+
+### “What did you build on?” — 804/1000 characters
+
+> Built during Fireworks Ultra-fast Buildathon 2026 on InnerChispa's pre-existing InnerOS (coordination, MCP, AMD/Intel local inference). New: live telemetry→alerts→correlation→server-enforced human approval→verified remediation; SQLite queue with leases/recovery; fail-closed Nexus budget guard; Chat Ops. Ralfi IA v0.9: 3D UI, local Whisper/Piper voice, OAuth InnerAuth/Google admin, persistent projects/chats, local image/video, Second Brain tenant entitlements with tenant_admin role, and owner MCP gateway profile ralfi_owner (27 tools: capabilities, coordination, Notion search, Bright Data). Judges use public Nexus Auto default + 2 local models; production admin gets 33 models (30 Nexus+3 local). MCP/memory/files stay local; Nexus gets public persona only. 121 tests OK; CI green; production v23.
+
+### Private Nexus usage note — 1636/2000 characters
+
+> Used Fireworks Nexus Auto through Cursor, Codex CLI and OpenCode to research, implement and review InnerOS FlashOps and Ralfi IA during the build week. On a real AMD host incident prompt, Nexus Auto resolved Fireworks-hosted DeepSeek V4.1 Flash (1.84 s, 142.6 tok/s) and GLM 5.3 Flash (2.01-2.41 s, 82-93.6 tok/s), compared with local Qwen3-Coder-30B (2.44 s, 64.3 tok/s). We integrated Nexus across the product: the public judge workspace at flashops.pcdoctor.ai defaults to Nexus Auto with no login and also offers two local Qwen models; a real judge call was served by deepseek-v4p1-flash-1214-ultrafast (141 tokens, 1.161 s, $0.000384). Production admin gets 33 models (30 Nexus + 3 local) with Nexus Auto default; employees and guests never see direct Nexus models, and Second Brain tenant_admin also defaults to Nexus Auto when available. The local-first router keeps routine work on owned Qwen hardware and places paid Nexus fallback behind explicit owner authorization, key presence and SQLite daily/monthly/call budget limits. Ralfi IA exposes a 27-tool owner MCP profile (ralfi_owner) for capabilities, coordination, Notion search and Bright Data, while authenticated memory, files and MCP tool results stay on local models; Nexus receives only general prompts and the public Ralfi persona. Fireworks support confirmed on 19 Dec that closed-model figures in Nexus Analytics are list-price estimates, not Fireworks charges, and that Fireworks-hosted Nexus Auto turns count toward included Pro usage. FlashOps uses Fireworks-hosted open models and local models only; no Fireworks Platform prepaid credit was spent in these runs.
+
+### Readiness after the update
+
+- Project name/description: complete. Public GitHub: complete and public.
+  Team/track/tools: complete. Nexus proof: complete (Account ID + Usage/Savings
+  screenshots remain private in the form). Social profiles: complete.
+- **Project demo: missing — Rafael must record the human-voice video.** Final
+  “I’m ready to submit” confirmation is not selected and Submit is disabled.
+- The agent updated the draft only; it did **not** mark ready or submit.
+
 ## v0.5 owner review update — not sent
 
 The default URL `https://flashops.pcdoctor.ai/` now accepts a live question

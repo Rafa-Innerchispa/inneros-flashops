@@ -1,0 +1,75 @@
+{
+  "date_utc": "2026-12-20",
+  "submission_state": "draft_updated_not_ready_not_submitted",
+  "fireworks_last_autosave_utc": "2026-12-20T20:10:29Z",
+  "project": {
+    "name": "InnerOS FlashOps",
+    "track": "Startup",
+    "description_chars": 180,
+    "description_max": 180,
+    "public_github": "https://github.com/Rafa-Innerchispa/inneros-flashops",
+    "live_project_url": "https://flashops.pcdoctor.ai/",
+    "judge_access": "public, no username/password/API key required",
+    "judge_default_language": "en",
+    "judge_language_toggle": "ES -> Spanish; preference stored as ralfi.lang",
+    "technologies_prior_work_chars": 804,
+    "technologies_prior_work_max": 1000,
+    "project_screenshot": "flashops-judge-v23-english-20261220.png"
+  },
+  "nexus_proof": {
+    "usage_note_chars": 1636,
+    "usage_note_max": 2000,
+    "account_id_and_screenshots": "kept private in the Fireworks form; not copied to public repository"
+  },
+  "review_checklist": {
+    "project_name_and_description": "Complete",
+    "public_github_link": "Complete",
+    "live_project_link": "Complete",
+    "team_track_agent_model": "Complete",
+    "project_demo": "Missing - owner must record human-voice video",
+    "nexus_proof": "Complete",
+    "social_profiles": "Complete",
+    "final_confirmation": "Missing - not selected",
+    "submit_button": "disabled"
+  },
+  "deployment": {
+    "judge": {
+      "url": "https://flashops.pcdoctor.ai/",
+      "release": "releases/v23",
+      "rollback": "releases/v21",
+      "surface": "judge",
+      "default_model": "nexus-auto",
+      "nexus_available": true,
+      "visible_models": ["auto", "qwen3-coder-30b", "qwen2.5-coder-7b", "nexus-auto"],
+      "login_required": false
+    },
+    "production": {
+      "url": "https://ralfi.pcdoctor.ai/",
+      "release": "releases/v23",
+      "rollback": "releases/v22",
+      "surface": "production",
+      "login_required": true,
+      "admin_models": 33,
+      "nexus_models": 30,
+      "local_models": 3,
+      "default_model": "nexus-auto"
+    },
+    "health": {"ok": true, "nexus_available": true},
+    "active_services": ["inneros-flashops-live.service", "inneros-ralfi-production.service", "inneros-ralfi-owner-mcp-gateway.service"]
+  },
+  "verification": {
+    "offline_tests": 121,
+    "offline_tests_result": "OK",
+    "node_check": "OK",
+    "compileall": "OK",
+    "git_diff_check": "OK",
+    "browser_language_toggle": "en -> es -> en verified",
+    "paid_calls_made_for_this_update": 0
+  },
+  "security": {
+    "secrets_in_repo": false,
+    "production_screenshot_uploaded": false,
+    "private_account_id_in_repo": false,
+    "final_submit_clicked": false
+  }
+}

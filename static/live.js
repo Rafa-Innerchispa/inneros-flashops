@@ -1,6 +1,6 @@
 "use strict";
 const $=id=>document.getElementById(id);
-let lang="es", busy=false, ready=false, elapsedTimer=null, mic=null;
+let lang="en", busy=false, ready=false, elapsedTimer=null, mic=null;
 let identity={authenticated:false,configured:false,user:null};
 let models=[], selectedModel="auto", autoVoice=false, effectsPaused=false;
 let persona={id:"ralphi-ia-v1",scope:"public",owner_profile:false,traits:[]};
@@ -159,6 +159,8 @@ function loadSettings(){
     if(typeof raw.model==="string")selectedModel=raw.model;
     autoVoice=!!raw.autoVoice;
     effectsPaused=raw.effectsPaused===true;
+    const savedLang=localStorage.getItem("ralfi.lang");
+    if(savedLang==="en"||savedLang==="es")lang=savedLang;
   }catch(_){}
   if(!localStorage.getItem("ralfi.settings")&&window.matchMedia?.("(prefers-reduced-motion: reduce)").matches)effectsPaused=true;
 }
@@ -739,7 +741,12 @@ $("prompt").addEventListener("keydown",event=>{if(event.key==="Enter"&&!event.sh
 document.querySelectorAll("[data-example]").forEach(button=>button.addEventListener("click",()=>{
   $("prompt").value=examples[lang][button.dataset.example];updateCount();$("prompt").focus();
 }));
-$("language").addEventListener("click",()=>{lang=lang==="es"?"en":"es";setLanguage();});
+$("language").addEventListener("click",()=>{
+  lang=lang==="es"?"en":"es";
+  try{localStorage.setItem("ralfi.lang",lang);}catch(_){}
+  $("language").setAttribute("aria-label",lang==="es"?"Switch to English":"Cambiar a español");
+  setLanguage();
+});
 $("useMemory").addEventListener("change",()=>{
   if($("useMemory").checked&&isNexusSelected()){selectedModel="auto";saveSettings();renderModels();note("memoryLocalModel");}
   else note($("useMemory").checked?"memoryOn":"memoryOff");

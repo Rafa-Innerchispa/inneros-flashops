@@ -19,6 +19,16 @@ class SurfaceTests(unittest.TestCase):
             self.assertFalse(caps["mcp_inneros"])
             self.assertFalse(caps["oauth_memory"])
 
+    def test_live_workspace_defaults_to_english_with_spanish_toggle(self):
+        root = Path(__file__).resolve().parents[1]
+        html = (root / "static" / "live.html").read_text(encoding="utf-8")
+        js = (root / "static" / "live.js").read_text(encoding="utf-8")
+        self.assertIn('<html lang="en">', html)
+        self.assertIn('id="language" type="button" aria-label="Switch to Spanish">ES</button>', html)
+        self.assertIn('let lang="en"', js)
+        self.assertIn('localStorage.getItem("ralfi.lang")', js)
+        self.assertIn('localStorage.setItem("ralfi.lang",lang)', js)
+
 
 class TenantStoreTests(unittest.TestCase):
     def test_conversation_roundtrip(self):

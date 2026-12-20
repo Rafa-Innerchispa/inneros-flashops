@@ -239,3 +239,42 @@ No test made a network call to Fireworks or any paid provider.
   authenticated state access, cross-origin POST `403`, and Nexus key-file
   source. The local LAN demo intentionally runs `FLASHOPS_AUTH_MODE=off`;
   production/Vultr must use `required` and real owner-provided OIDC settings.
+
+## 8. Final hackathon workspace and verification — v0.9.4 (20 Dec 2026 UTC)
+
+This section records the state after the multi-surface workspace, tenant
+factory and owner MCP integration. Earlier sections remain historical snapshots
+and are not rewritten.
+
+- **Judge surface:** `https://flashops.pcdoctor.ai/` is public and requires no
+  username, password, API key or account. It opens in **English by default**
+  with an `ES` button that switches to Spanish; the toggle was exercised in a
+  real browser (`lang=en → es → en`). `default_model=nexus-auto`,
+  `nexus_available=true`, four visible choices (`auto`, `qwen3-coder-30b`,
+  `qwen2.5-coder-7b`, `nexus-auto`) and public persona `ralphi-ia-v1`.
+  The judge release is `releases/v23` (rollback `v21`).
+- **Production surface:** `https://ralfi.pcdoctor.ai/` requires InnerAuth or
+  Google OAuth and is not a judge credential. Admin catalog is 33 models
+  (30 Nexus + 3 local) with `nexus-auto` default; employees and guests never
+  receive direct Nexus models. Production release is `releases/v23` (rollback
+  `v22`); both live services reported `active` and `/health` reported
+  `ok=true`, `nexus_available=true`.
+- **Owner MCP gateway:** `ralfi_owner` profile on loopback `:8253`, canonical
+  backend `:8102`, OAuth passthrough and server-side owner token; 27 bounded
+  tools. Bright Data MCP was reachable with 34 tools and a real Google search
+  returned five organic results. Notion page search returned real workspace
+  pages. Existing public gateway `:8250` / `chatgpt_compact` was left intact.
+- **Second Brain tenant factory:** production migration added
+  `tenant_entitlements` and role `tenant_admin` without altering existing
+  tenants; `provision_second_brain_tenant` is idempotent by `external_ref`.
+  Limits are internal safety caps (500 Nexus/month, 100 local/month, 1024 MB),
+  not published commercial pricing.
+- **Offline verification:** `Ran 121 tests in 23.270s — OK`; `node --check
+  static/live.js`, `python -m compileall -q service tests` and
+  `git diff --check` passed. No test made a paid network call.
+- **Honest limits:** tenant entitlements are not yet bridged to Commerce
+  subscriptions; per-tenant Notion OAuth, invitation UI and monthly quota
+  enforcement remain pending. Cloudflare/public endpoints reduce abuse but do
+  not make an anonymous demo invulnerable. The hackathon demo video and final
+  confirmation remain owner actions; this repository update does not mark the
+  Fireworks submission ready or submit it.
