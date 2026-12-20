@@ -46,7 +46,13 @@ export.
 | 2026-12-20 ~01:35–01:48 | Read-only Nexus web/docs inspection | Pro 9% used; 95% cache hit; account-wide Savings $1,034 estimated vs Claude Opus 5.5 baseline; Analytics closed-model $19 list estimate; Pro $8, $0 credits, Auto Reload off; Anthropic/OpenAI/Bedrock provider keys not connected; plans/open-models/auto/spend-limits/metrics docs reviewed |
 | 2026-12-20 ~01:43–01:55 | AMD GPU scheduler diagnosis and restoration | Found automatic 23:00–07:00 UTC video window retrying a failing ComfyUI (`comfy_aimdo`) and interrupting vLLM; chat pinned via GPU switch, automatic video window disabled with backup of schedule; vLLM loaded in 614.2 s and `/v1/models` returned 200 |
 | 2026-12-20 01:54–01:55 | AMD live local validation | `ops_cli` task 0.12 s / 5 tokens; `/chat` local 0.66 s / 6 tokens, provider spend $0, Nexus blocked; live telemetry + local Qwen3 correlation 3.27 s / 177 tokens / 54.2 tok/s + approval receipt `382b40f5c5fd0b93` |
-| 2026-12-20 ~01:35–02:00 | This staging audit | Code hardening, Chat Ops front-end, regression tests (34 passing), redacted evidence, independent repository preparation |
+| 2026-12-20 ~01:35–02:00 | This staging audit | Code hardening, Chat Ops front-end, regression tests (34 passing at that point), redacted evidence, independent repository preparation |
+| 2026-12-20 ~02:05–02:15 | Commits `a7fe772`, `e6da79f` | Startup rubric/business-case reinforcement, Fireworks routing policy and 178-character submission description |
+| 2026-12-20 ~02:20–02:40 | Repository publication | Sanitized `Rafa-Innerchispa/inneros-flashops` made public with Rafael's explicit approval; raw README HTTP 200; CI green |
+| 2026-12-20 ~03:00 | Commit `b7459fe` | Animated Fireworks-lane hero and glass finish for `/chat`; CI green on Python 3.10 and 3.12 |
+| 2026-12-20 ~03:00–03:20 | Front-end v0.3 implementation | Animated task-console rewrite with voice controls, local thread view, safe Markdown, OIDC/Google session gate, cross-origin POST blocking and `FIREWORKS_API_KEY_FILE` support; 44 offline tests |
+| 2026-12-20 ~03:05–03:15 | AMD live browser smoke of v0.3 | Real local Qwen3 turn `UI_V030_OK`: 0.15 s, 7 output tokens, 47.6 tok/s, provider spend $0, estimated local avoided $0.00296; queue done 3 / failed 0; new-thread view and full-history restore verified |
+| 2026-12-20 ~03:15 | Commit `621c2f5` | `feat(chat): add voice console, OIDC gate and Nexus key-file support` |
 
 ## Challenge 03 commits not on GitHub at audit time
 
@@ -107,5 +113,6 @@ and are **not** part of this standalone public export.
   filesystem path or customer data is included. Raw receipts with an internal
   hostname and the original `.bat` scripts with a personal email/Windows path
   were intentionally excluded.
-- Initial publication target is **private** `Rafa-Innerchispa/inneros-flashops`.
-  Public release and hackathon submission require Rafael's explicit approval.
+- Publication target `Rafa-Innerchispa/inneros-flashops` is **public** with
+  Rafael's explicit approval. The hackathon submission remains a draft and
+  requires Rafael's review plus his human-voice demo video before final send.
