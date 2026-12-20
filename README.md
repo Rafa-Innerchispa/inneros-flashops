@@ -4,6 +4,13 @@
 
 Fireworks Ultra-fast Buildathon 2026 · Startup track · InnerChispa LLC
 
+**[Explore the public product experience](https://flashops.pcdoctor.ai/)** —
+English / Español. An interactive replay of measured evidence; it cannot
+execute tasks, call a model, or modify a host.
+The private `/chat` workspace now has a minimal v0.4 product view with
+technical controls behind **Detalles**. See
+[Public experience and trust boundaries](docs/PUBLIC_EXPERIENCE.md).
+
 FlashOps turns live infrastructure signals into an evidence-backed operational
 decision, and routes agent work local-first so routine tasks stay on owned
 hardware. A host mutation cannot run until a human approves the current
@@ -23,10 +30,10 @@ all allow it.
 | **Incident pipeline** | Live host telemetry → alerts → local/cloud correlation → JSON hypothesis → human approval receipt → bounded remediation → before/after host verification | 15 Dec 2026 AMD receipts; 19 Dec live telemetry + local correlation on Intel; server-gate tests |
 | **Local-first ops router** | SQLite task queue → exclusive lease → local Qwen lane → validation → done/failed → stale-lease recovery | 18 Dec Challenge 03 run; 19/20 Dec live Ollama task; offline lifecycle demo |
 | **Budget guard** | Fail-closed Nexus gate: task opt-in + `FLASHOPS_NEXUS_AUTHORIZED=1` + key + daily/monthly/call limits + kill switch | Unit tests; real blocked fallback run; Fireworks support clarification |
-| **Chat Ops front-end** | `/chat`: animated glass task console over the same SQLite queue and router; modes Local, Auto (local → Nexus) and Nexus explicit; voice dictation + speech output; live lane/model/latency/token/cost cards; local-vs-Nexus savings view | Live AMD Qwen chat UI run; 44 offline tests |
+| **Chat Ops front-end** | `/chat`: animated glass task console over the same SQLite queue and router; modes Local, Auto (local → Nexus) and Nexus explicit; voice dictation + speech output; live lane/model/latency/token/cost cards; local-vs-Nexus savings view | Live AMD Qwen chat UI run; 57 offline tests |
 | **OAuth / shared-deploy gate** | Optional OIDC authorization-code login compatible with Google or InnerAuth endpoints; signed HttpOnly session cookie, verified-email allowlist, signed state, Origin checks, fail-closed APIs when required | Auth unit + server-gate tests |
 | **Evidence** | JSON receipts for approval and remediation; SQLite results; redacted measured evidence | `evidence/`, [Measured evidence](docs/MEASURED_EVIDENCE.md) |
-| **Demo** | `/` incident console, `/chat` task chat, `/ops` queue/budget dashboard, CLI, offline deterministic lifecycle demo | 44 offline tests; live local runs |
+| **Demo** | `/` incident console, `/chat` task chat, `/ops` queue/budget dashboard, CLI, offline deterministic lifecycle demo | 57 offline tests; live local runs |
 
 ## Architecture
 
@@ -308,7 +315,7 @@ src/flashops/        queue, budget, router, recovery, metrics, chat, ops_cli,
 service/             lanes, telemetry, bounded fault, incident/ops/chat API server
 static/              / incident console, /chat task chat, /ops dashboard
 scripts/             offline lifecycle demo, opt-in lane benchmark
-tests/               44 offline tests (unittest)
+tests/               57 offline tests (unittest)
 evidence/            redacted measured outputs
 docs/                architecture, timeline/provenance, economics, rubric map,
                      measured evidence, demo script, submission text, limits
@@ -319,6 +326,7 @@ docs/                architecture, timeline/provenance, economics, rubric map,
 - [Judge quickstart (~10 minutes)](docs/JUDGE_QUICKSTART.md)
 - [Architecture](docs/ARCHITECTURE.md)
 - [Front-end, voice and OAuth](docs/FRONTEND_OAUTH.md)
+- [Public experience and trust boundaries](docs/PUBLIC_EXPERIENCE.md)
 - [Technologies](docs/TECHNOLOGIES.md)
 - [Measured evidence](docs/MEASURED_EVIDENCE.md)
 - [Timeline and provenance](docs/TIMELINE_PROVENANCE.md)

@@ -14,6 +14,7 @@ import hmac
 import json
 import os
 import secrets
+import threading
 import time
 import urllib.error
 import urllib.parse
@@ -21,6 +22,9 @@ import urllib.request
 from typing import Any, Mapping
 
 SESSION_COOKIE = "flashops_session"
+FLOW_COOKIE = "flashops_oauth_flow"
+_FLOW_LOCK = threading.Lock()
+_CONSUMED_STATES: dict[str, float] = {}
 STATE_TTL_S = 600
 DEFAULT_SESSION_TTL_S = 7 * 86400
 
@@ -38,7 +42,8 @@ class AuthError(RuntimeError):
 
 def auth_mode() -> str:
     raw = os.environ.get("FLASHOPS_AUTH_MODE", "off").strip().lower()
-    return "required" if raw in {"required", "on", "1", "true", "yes"} else "off"
+    # A typo in a shared-host setting must never silently disable auth.
+    return "off" if raw in {"off", "0", "false", "no"} else "required"
 
 
 def required() -> bool:
@@ -184,6 +189,8 @@ def current_user(headers: Mapping[str, str]) -> dict[str, Any] | None:
         return {"email": "local@flashops", "name": "Operador local", "picture": "", "local": True}
     token = _cookies(headers.get("Cookie", "")).get(SESSION_COOKIE, "")
     user = verify_session(token)
+    if user and user["email"].lower() not in _allowed_emails():
+        return None
     if user:
         user["local"] = False
     return user
@@ -216,7 +223,7 @@ def verify_state(state: str) -> bool:
     return _unsign(state or "", kind="oauth_state") is not None
 
 
-def authorize_url() -> str:
+def authorize_url(state: str | None = None, verifier: str | None = None) -> str:
     cfg = oidc_settings()
     if not cfg["client_id"] or not cfg["redirect_uri"]:
         raise AuthError("oauth_not_configured", 503)
@@ -225,11 +232,53 @@ def authorize_url() -> str:
         "redirect_uri": cfg["redirect_uri"],
         "response_type": "code",
         "scope": cfg["scopes"],
-        "state": new_state(),
+        "state": state or new_state(),
         "access_type": "online",
         "prompt": "select_account",
     }
+    if verifier:
+        params["code_challenge"] = _b64e(hashlib.sha256(verifier.encode("ascii")).digest())
+        params["code_challenge_method"] = "S256"
     return f"{cfg['auth_url']}?{urllib.parse.urlencode(params)}"
+
+
+def _flow_cookie(value: str, max_age: int) -> str:
+    cookie = f"{FLOW_COOKIE}={value}; Path=/api/auth; HttpOnly; SameSite=Lax; Max-Age={max_age}"
+    return cookie + ("; Secure" if _cookie_secure() else "")
+
+
+def begin_login() -> tuple[str, str]:
+    state, verifier = new_state(), secrets.token_urlsafe(48)
+    flow = _sign({"kind": "browser_flow", "state": state, "verifier": verifier,
+                  "exp": int(time.time()) + STATE_TTL_S})
+    return authorize_url(state, verifier), _flow_cookie(flow, STATE_TTL_S)
+
+
+def clear_flow_cookie() -> str:
+    return _flow_cookie("", 0)
+
+
+def finish_login(code: str, state: str, headers: Mapping[str, str]) -> dict[str, Any]:
+    """Browser-bound, expiring authorization code + PKCE; consume before exchange."""
+    flow = _unsign(_cookies(headers.get("Cookie", "")).get(FLOW_COOKIE, ""),
+                   kind="browser_flow")
+    expected = str((flow or {}).get("state") or "")
+    verifier = str((flow or {}).get("verifier") or "")
+    if not code or not flow or not verifier or not expected or not hmac.compare_digest(expected, state):
+        raise AuthError("oauth_browser_binding_failed", 400)
+    if not verify_state(state):
+        raise AuthError("invalid_oauth_state", 400)
+    now = time.time()
+    fingerprint = hashlib.sha256(state.encode()).hexdigest()
+    with _FLOW_LOCK:
+        for key in [key for key, expiry in _CONSUMED_STATES.items() if expiry < now]:
+            del _CONSUMED_STATES[key]
+        if fingerprint in _CONSUMED_STATES:
+            raise AuthError("oauth_state_already_used", 400)
+        if len(_CONSUMED_STATES) >= 4096:
+            raise AuthError("oauth_capacity_reached", 503)
+        _CONSUMED_STATES[fingerprint] = now + STATE_TTL_S
+    return exchange_code(code, state, verifier=verifier)
 
 
 def _http_json(url: str, *, data: bytes | None = None, headers: dict[str, str] | None = None) -> dict[str, Any]:
@@ -241,21 +290,22 @@ def _http_json(url: str, *, data: bytes | None = None, headers: dict[str, str] |
     return parsed
 
 
-def exchange_code(code: str, state: str) -> dict[str, Any]:
+def exchange_code(code: str, state: str, *, verifier: str | None = None) -> dict[str, Any]:
     if not code or not verify_state(state):
         raise AuthError("invalid_oauth_state", 400)
     cfg = oidc_settings()
     if not configured():
         raise AuthError("oauth_not_configured", 503)
-    form = urllib.parse.urlencode(
-        {
+    params = {
             "code": code,
             "client_id": cfg["client_id"],
             "client_secret": cfg["client_secret"],
             "redirect_uri": cfg["redirect_uri"],
             "grant_type": "authorization_code",
         }
-    ).encode("utf-8")
+    if verifier:
+        params["code_verifier"] = verifier
+    form = urllib.parse.urlencode(params).encode("utf-8")
     try:
         tokens = _http_json(
             cfg["token_url"],
@@ -311,15 +361,14 @@ def origin_allowed(headers: Mapping[str, str]) -> bool:
     """Reject cross-site state-changing browser requests when Origin is sent."""
     origin = (headers.get("Origin") or "").strip().rstrip("/")
     if not origin:
-        return True
+        return headers.get("Sec-Fetch-Site", "") != "cross-site"
     allowed: set[str] = set()
     public = os.environ.get("FLASHOPS_PUBLIC_ORIGIN", "").strip().rstrip("/")
     if public:
         allowed.add(public)
-    host = (headers.get("X-Forwarded-Host") or headers.get("Host") or "").split(",", 1)[0].strip()
+        return origin in allowed
+    host = (headers.get("Host") or "").strip()
     if host:
-        proto = (headers.get("X-Forwarded-Proto") or "http").split(",", 1)[0].strip()
-        allowed.add(f"{proto}://{host}")
         allowed.add(f"https://{host}")
         allowed.add(f"http://{host}")
     return origin in allowed

@@ -14,7 +14,7 @@
 | Frontend | Vanilla HTML, CSS, JavaScript; Web Speech APIs | `/` incident console, `/ops` dashboard and animated `/chat` Chat Ops with dictation + speech output; no bundler, framework or CDN; all dynamic strings HTML-escaped |
 | Auth (optional) | OIDC authorization code + HMAC-SHA256 signed cookies, stdlib | Google/InnerAuth-compatible login for shared deployments; verified-email allowlist; fail-closed API gate and Origin checks |
 | Chat persistence | SQLite `chat_messages` table in the same DB as the queue | Chat is a view over real queue/router executions; modes Local, Auto and Nexus explicit |
-| Tests | `unittest` (stdlib) + `http.client`/`urllib` | 44 offline tests; no paid network calls |
+| Tests | `unittest` (stdlib) + `http.client`/`urllib` | 57 offline tests; no paid network calls |
 | CI | GitHub Actions | Matrix Python 3.10 and 3.12 running offline tests |
 | Documentation | Markdown + Mermaid | Architecture, state machines, timeline, rubric mapping |
 

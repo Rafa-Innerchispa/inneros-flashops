@@ -2,6 +2,14 @@
 
 ## Scope
 
+**v0.4 public deployment:** The published product experience is a separate
+read-only process (`service.showcase`), not the operational server below.
+It has no inference keys, task database, chat/voice API or host-mutation
+endpoints. See [Public trust boundary](docs/PUBLIC_EXPERIENCE.md).
+The prototype OAuth module now implements browser-bound state, one-use
+consumption and S256 PKCE with offline regression tests. A real identity-provider
+E2E and independent review are still required before operational public exposure.
+
 FlashOps is a local demo and pilot prototype. The server binds `127.0.0.1` by
 default and the local demo runs without authentication. Do not expose it to an
 untrusted network in that mode. For a shared deployment, set

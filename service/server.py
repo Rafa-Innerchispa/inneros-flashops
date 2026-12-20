@@ -84,7 +84,7 @@ class FlashOpsHTTPServer(ThreadingHTTPServer):
 
 
 class Handler(BaseHTTPRequestHandler):
-    server_version = "FlashOps/0.3"
+    server_version = "FlashOps/0.4"
 
     def _send(
         self,
@@ -165,13 +165,15 @@ class Handler(BaseHTTPRequestHandler):
             self._send(200, (STATIC / "ops.html").read_bytes(), "text/html; charset=utf-8")
         elif path in ("/chat", "/chat.html"):
             self._send(200, (STATIC / "chat.html").read_bytes(), "text/html; charset=utf-8")
+        elif path == "/studio.css":
+            self._send(200, (STATIC / "studio.css").read_bytes(), "text/css; charset=utf-8")
         elif path == "/health":
             self._json(
                 200,
                 {
                     "ok": True,
                     "service": "flashops",
-                    "version": "0.3.0",
+                    "version": "0.4.0",
                     "auth_mode": auth.auth_mode(),
                 },
             )
@@ -188,25 +190,28 @@ class Handler(BaseHTTPRequestHandler):
                 )
                 return
             try:
-                self._redirect(auth.authorize_url())
+                url, flow_cookie = auth.begin_login()
+                self._redirect(url, [("Set-Cookie", flow_cookie)])
             except auth.AuthError as exc:
                 self._json(exc.status, {"error": exc.code})
         elif path == "/api/auth/callback":
             query = parse_qs(urlparse(self.path).query)
             if query.get("error"):
-                self._redirect("/chat?auth=denied")
+                self._redirect("/chat?auth=denied", [("Set-Cookie", auth.clear_flow_cookie())])
                 return
             code = (query.get("code") or [""])[0]
             state = (query.get("state") or [""])[0]
             try:
-                user = auth.exchange_code(code, state)
+                user = auth.finish_login(code, state, self.headers)
                 token = auth.make_session(user["email"], user["name"], user["picture"])
                 self._redirect(
                     "/chat?auth=ok",
-                    [("Set-Cookie", auth.session_cookie(token))],
+                    [("Set-Cookie", auth.session_cookie(token)),
+                     ("Set-Cookie", auth.clear_flow_cookie())],
                 )
             except auth.AuthError as exc:
-                self._json(exc.status, {"error": exc.code})
+                self._json(exc.status, {"error": exc.code},
+                           [("Set-Cookie", auth.clear_flow_cookie())])
         elif path.startswith("/api/") and not self._auth_gate():
             return
         elif ops_api.handle_ops_get(path, self._json):
@@ -247,6 +252,9 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self) -> None:
         path = urlparse(self.path).path
         if path == "/api/auth/logout":
+            if auth.required() and not auth.origin_allowed(self.headers):
+                self._json(403, {"error": "cross_origin_request_blocked"})
+                return
             self._json(200, {"ok": True}, [("Set-Cookie", auth.clear_cookie())])
             return
         if path.startswith("/api/") and not self._auth_gate():
@@ -427,7 +435,8 @@ class Handler(BaseHTTPRequestHandler):
             self._send(404, b"not found", "text/plain")
 
     def log_message(self, fmt: str, *args: object) -> None:
-        print(f"[flashops] {fmt % args}", flush=True)
+        # Authorization codes and OAuth state must not be logged in query strings.
+        print(f"[flashops] {self.command} {urlparse(self.path).path}", flush=True)
 
 
 def serve() -> None:

@@ -16,6 +16,19 @@ results from estimates.
 
 **InnerOS FlashOps**
 
+## v0.4 material prepared for owner review (not yet copied to the form)
+
+- Public product URL: `https://flashops.pcdoctor.ai/`.
+- Describe it as **an interactive replay of measured evidence**, not a public
+  live-execution console. Private `/chat` remains a separate real local-model
+  workspace with voice controls and a collapsed technical drawer.
+- New implementation: `service.showcase`, allowlisted read-only static routes,
+  bilingual incident/cost-control walkthroughs, isolated cloud deployment and
+  dedicated Cloudflare Tunnel. Suite now has 57 tests.
+- Voice recovery, end-to-end SSO and private Nexus cloud failover are still
+  pending integration; do not present them as production-complete.
+- No final readiness checkbox or Submit action was taken in the v0.4 work.
+
 ## 180-character project description
 
 > FlashOps turns live alerts into evidence-backed decisions and routes agent tasks local-first in a chat console, with human approval, Fireworks Nexus escalation and a budget gate.

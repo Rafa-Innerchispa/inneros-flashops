@@ -92,7 +92,7 @@ expired lease recovery; budget reserve/reconcile; `/ops` dashboard.
   modes, per-turn lane/model/latency/tokens, local-vs-Nexus savings cards, and
   fail-closed Nexus mode.
 - Explicit separation of real runs vs deterministic offline adapter.
-- 44 offline tests, including security, OIDC/session gates and chat regressions.
+- 57 offline tests, including security, OIDC/session gates and chat regressions.
 - Fireworks-first cloud lane with local default: see
   [MODEL_ROUTING_POLICY.md](MODEL_ROUTING_POLICY.md).
 

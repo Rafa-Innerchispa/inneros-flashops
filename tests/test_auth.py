@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import http.client
+import base64
+import hashlib
 import json
 import os
 import tempfile
@@ -81,6 +83,70 @@ class AuthUnitTests(unittest.TestCase):
         self.assertTrue(auth.origin_allowed({**headers, "Origin": "https://chat.example.test"}))
         self.assertFalse(auth.origin_allowed({**headers, "Origin": "https://evil.example"}))
         self.assertTrue(auth.origin_allowed(headers))
+
+    def test_unknown_auth_mode_fails_closed(self) -> None:
+        with mock.patch.dict(os.environ, {"FLASHOPS_AUTH_MODE": "requried"}):
+            self.assertTrue(auth.required())
+
+    def test_login_uses_browser_cookie_and_pkce_s256(self) -> None:
+        url, cookie = auth.begin_login()
+        q = urllib.parse.parse_qs(urllib.parse.urlparse(url).query)
+        value = cookie.split(";", 1)[0].split("=", 1)[1]
+        flow = auth._unsign(value, kind="browser_flow")
+        expected = base64.urlsafe_b64encode(
+            hashlib.sha256(flow["verifier"].encode("ascii")).digest()
+        ).decode().rstrip("=")
+        self.assertEqual(q["code_challenge"], [expected])
+        self.assertEqual(q["code_challenge_method"], ["S256"])
+        self.assertEqual(q["state"], [flow["state"]])
+        self.assertIn("HttpOnly", cookie)
+        self.assertNotIn(flow["verifier"], url)
+
+    def test_callback_without_browser_cookie_never_contacts_provider(self) -> None:
+        with mock.patch.object(auth, "exchange_code") as exchange:
+            with self.assertRaisesRegex(auth.AuthError, "browser_binding"):
+                auth.finish_login("fake-code", auth.new_state(), {})
+        exchange.assert_not_called()
+
+    def test_callback_rejects_another_browser_state(self) -> None:
+        _, cookie = auth.begin_login()
+        with mock.patch.object(auth, "exchange_code") as exchange:
+            with self.assertRaisesRegex(auth.AuthError, "browser_binding"):
+                auth.finish_login("fake-code", auth.new_state(), {"Cookie": cookie.split(";", 1)[0]})
+        exchange.assert_not_called()
+
+    def test_callback_consumes_state_before_provider_exchange(self) -> None:
+        url, cookie = auth.begin_login()
+        state = urllib.parse.parse_qs(urllib.parse.urlparse(url).query)["state"][0]
+        headers = {"Cookie": cookie.split(";", 1)[0]}
+        with mock.patch.object(auth, "exchange_code", return_value={"email": "owner@example.test"}) as exchange:
+            self.assertEqual(auth.finish_login("test-code", state, headers)["email"], "owner@example.test")
+            self.assertTrue(exchange.call_args.kwargs["verifier"])
+            with self.assertRaisesRegex(auth.AuthError, "already_used"):
+                auth.finish_login("test-code", state, headers)
+            self.assertEqual(exchange.call_count, 1)
+
+    def test_provider_exchange_includes_pkce_verifier(self) -> None:
+        with mock.patch.object(auth, "_http_json", side_effect=[
+            {"access_token": "test-access"},
+            {"email": "owner@example.test", "email_verified": True, "name": "Owner"},
+        ]) as http:
+            user = auth.exchange_code("test-code", auth.new_state(), verifier="test-verifier")
+        self.assertEqual(user["email"], "owner@example.test")
+        form = urllib.parse.parse_qs(http.call_args_list[0].kwargs["data"].decode())
+        self.assertEqual(form["code_verifier"], ["test-verifier"])
+
+    def test_removing_email_allowlist_revokes_existing_cookie_access(self) -> None:
+        token = auth.make_session("owner@example.test")
+        with mock.patch.dict(os.environ, {"FLASHOPS_ALLOWED_EMAILS": "other@example.test"}):
+            self.assertIsNone(auth.current_user({"Cookie": f"{auth.SESSION_COOKIE}={token}"}))
+
+    def test_canonical_origin_ignores_spoofed_forwarded_host(self) -> None:
+        with mock.patch.dict(os.environ, {"FLASHOPS_PUBLIC_ORIGIN": "https://good.example.test"}):
+            self.assertFalse(auth.origin_allowed({"Origin": "https://evil.test",
+                                                 "Host": "good.example.test",
+                                                 "X-Forwarded-Host": "evil.test"}))
+        self.assertFalse(auth.origin_allowed({"Sec-Fetch-Site": "cross-site"}))
 
 
 class AuthServerGateTests(unittest.TestCase):

@@ -268,12 +268,14 @@
     *,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}
   }
 </style>
+<link rel="stylesheet" href="/studio.css">
 </head>
 <body>
 <div class="ambient" aria-hidden="true"><div class="glow g1"></div><div class="glow g2"></div><div class="glow g3"></div></div>
 
 <div class="app-shell">
-  <aside class="sidebar">
+  <aside class="sidebar" aria-label="Detalles de ejecución" inert>
+<button class="detail-toggle" id="closeDetails" type="button">Cerrar detalles ×</button>
     <a class="brand" href="/chat" aria-label="InnerOS FlashOps">
       <span class="mark" aria-hidden="true"></span>
       <span><strong>InnerOS FlashOps</strong><span>Agent task console</span></span>
@@ -352,7 +354,8 @@
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2 3.5 7v10L12 22l8.5-5V7L12 2Z" stroke-linejoin="round"/><path d="m3.8 7.2 8.2 4.9 8.2-4.9M12 12.1V22" stroke-linejoin="round"/></svg>
         <span><b>InnerOS FlashOps</b> · chat de tareas de agentes</span>
       </div>
-      <div class="top-pills">
+      <button class="detail-toggle" id="toggleDetails" type="button" aria-expanded="false">Detalles ↗</button>
+<div class="top-pills">
         <span class="pill"><span class="pulse up"></span><b id="pillLocal">Local</b></span>
         <span class="pill"><span class="pulse" id="pillNexusDot"></span><b id="pillNexus">Nexus protegido</b></span>
         <span class="pill">queue <b id="queuePill">—</b></span>
@@ -361,9 +364,9 @@
 
     <section class="hero">
       <div class="hero-copy">
-        <div class="eyebrow">Orquestación con evidencia</div>
-        <h1>Pregunta. El <span>queue local</span> decide. Tú ves el costo.</h1>
-        <p>Cada mensaje es una tarea real: se encola en SQLite, se reclama con un lease, se ejecuta primero en tu modelo local y solo puede salir a Fireworks Nexus Auto si el dueño lo autoriza y el presupuesto lo permite.</p>
+        <div class="eyebrow">Inteligencia local. Control humano.</div>
+        <h1>Menos ruido.<br>Más <span>claridad.</span></h1>
+        <p>Habla o escribe. Tu IA te ayuda a entender el problema y preparar el siguiente paso. Tú mantienes el control.</p>
         <div class="hero-badges"><span>AMD Qwen3-Coder-30B</span><span>Fireworks Nexus Auto</span><span>SQLite lease + recovery</span><span>Human approval</span></div>
       </div>
       <div class="orbit" aria-hidden="true">
@@ -382,9 +385,9 @@
       </div>
       <div class="messages" id="messages" role="log" aria-live="polite" aria-relevant="additions"></div>
       <div class="quick-wrap" id="quickWrap">
-        <button class="quick" data-prompt="Dame un plan de 3 pasos para investigar una alerta de CPU alta." type="button">Plan para una alerta</button>
-        <button class="quick" data-prompt="Explica en 3 líneas qué significa un lease en una cola de tareas." type="button">¿Qué es un lease?</button>
-        <button class="quick" data-prompt="Escribe una consulta SQLite para listar las tareas pendientes de la tabla tasks." type="button">Consulta SQLite</button>
+        <button class="quick" data-prompt="Ayúdame a entender una alerta de CPU alta. Dame 3 pasos claros, sin ejecutar nada." type="button">Entender una alerta</button>
+        <button class="quick" data-prompt="Ayúdame a organizar mi trabajo: propón un plan de revisión de infraestructura de 3 pasos, sin ejecutar nada." type="button">Preparar un plan</button>
+        <button class="quick" data-prompt="Explica brevemente qué ventajas tiene usar IA local y cuándo conviene escalar a la nube." type="button">Local o nube</button>
       </div>
       <div class="composer-wrap">
         <div class="composer">
@@ -399,13 +402,13 @@
         <div class="composer-meta">
           <span class="voice-state" id="voiceState"><span class="pulse up"></span><span id="voiceStatus">Voz: pulsa el micrófono para dictar</span></span>
           <label class="switch" title="Leer en voz alta las respuestas del asistente">
-            <input id="voiceOut" type="checkbox" checked><span class="track"></span>Leer respuestas
+            <input id="voiceOut" type="checkbox"><span class="track"></span>Leer respuestas
           </label>
         </div>
       </div>
     </section>
 
-    <div class="page-note">Enter envía · Shift+Enter nueva línea · El dictado usa el reconocimiento de voz del navegador. La voz se sintetiza en tu dispositivo. Los costos locales son estimaciones configurables, no una factura.</div>
+    <div class="page-note">Asistente en desarrollo · Las respuestas no ejecutan cambios por sí solas. El dictado y las voces pueden usar servicios del navegador.</div>
   </main>
 </div>
 
@@ -423,11 +426,12 @@ const LS = {
   get(key, fallback){ try { const v = localStorage.getItem(key); return v === null ? fallback : v; } catch(_) { return fallback; } },
   set(key, value){ try { localStorage.setItem(key, value); } catch(_) {} }
 };
+const safeThreadId = (() => {try{return Number(sessionStorage.getItem("flashops.startId")||0)||0;}catch(_){return 0;}})();
 const state = {
   mode: LS.get("flashops.mode", "local"),
   loading: false,
   messages: [],
-  startId: Number(sessionStorage.getItem("flashops.startId") || 0) || 0,
+  startId: safeThreadId,
   listening: false,
   voiceFinal: "",
   voiceBase: "",
@@ -435,7 +439,7 @@ const state = {
   auth: null
 };
 if(!["local","auto","nexus"].includes(state.mode)) state.mode = "local";
-$("voiceOut").checked = LS.get("flashops.voiceOut", "1") === "1";
+$("voiceOut").checked = LS.get("flashops.voiceOut", "0") === "1";
 
 let toastTimer = null;
 function toast(text){
@@ -557,9 +561,9 @@ function renderMessages(){
     box.innerHTML = `
       <div class="welcome">
         <div>
-          <div class="eyebrow">Tu centro de mando</div>
+          <div class="eyebrow">Tu espacio de trabajo</div>
           <h3>Una conversación. <span>Tres carriles.</span> Evidencia en cada turno.</h3>
-          <p>Pregunta lo que necesites. El queue local ejecuta, el modelo responde y tú ves latencia, tokens y costo estimado sin perder el control de la nube.</p>
+          <p>¿Qué te gustaría resolver hoy? Empieza con una pregunta o elige un ejemplo.</p>
         </div>
         <div class="welcome-grid">
           <div class="welcome-card"><b>Local primero</b><span>Qwen3-Coder en tu AMD. Gasto de proveedor $0.</span></div>
@@ -679,6 +683,7 @@ async function send(textArg){
       headers:{"Content-Type":"application/json"},
       body:JSON.stringify({message:text, mode:state.mode})
     });
+    state.loading = false;
     await refresh();
     if(res && res.ok && res.assistant && res.assistant.content) speak(res.assistant.content);
     if(res && res.ok === false && res.error) toast("Tarea falló: " + res.error);
@@ -688,6 +693,7 @@ async function send(textArg){
       messagesBox.scrollTop = messagesBox.scrollHeight;
     }
   } finally {
+    document.querySelectorAll(".typing-row").forEach(el => el.remove());
     state.loading = false;
     $("send").disabled = false;
     document.body.classList.remove("is-thinking");
@@ -698,7 +704,7 @@ async function send(textArg){
 function setupVoice(){
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   const mic = $("mic");
-  if(!SR){
+  if(!SR || !window.isSecureContext){
     mic.classList.add("unavailable");
     mic.title = "Este navegador no expone dictado por voz. Usa Chrome/Edge actualizado o escribe.";
     $("voiceStatus").textContent = "Voz: dictado no disponible en este navegador";
@@ -740,12 +746,13 @@ function setupVoice(){
     state.listening = false;
     mic.classList.remove("listening");
     mic.setAttribute("aria-pressed", "false");
-    const text = state.voiceFinal.trim();
+    const text = (state.voiceBase + " " + state.voiceFinal).trim();
     $("voiceStatus").textContent = text ? "Dictado listo" : "Voz: pulsa el micrófono para dictar";
     if(text){
       $("message").value = text;
       autoGrow();
-      send(text);
+      $("message").focus();
+      toast("Dictado listo. Revisa el texto y pulsa enviar.");
     }
   };
   mic.addEventListener("click", () => {
@@ -759,6 +766,16 @@ function setupVoice(){
 }
 
 function setupEvents(){
+  const drawer = document.querySelector(".sidebar");
+  function details(open){
+    document.body.classList.toggle("details-open", open);
+    drawer.inert = !open;
+    $("toggleDetails").setAttribute("aria-expanded", String(open));
+    (open ? $("closeDetails") : $("toggleDetails")).focus();
+  }
+  $("toggleDetails").addEventListener("click", () => details(!document.body.classList.contains("details-open")));
+  $("closeDetails").addEventListener("click", () => details(false));
+  document.addEventListener("keydown", e => {if(e.key==="Escape") details(false);});
   document.querySelectorAll(".mode").forEach(b => b.addEventListener("click", () => setMode(b.dataset.mode)));
   $("send").addEventListener("click", () => send());
   $("message").addEventListener("input", autoGrow);

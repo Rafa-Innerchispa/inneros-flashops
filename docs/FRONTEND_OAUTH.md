@@ -21,11 +21,11 @@ as the queue and router.
   restores the full view.
 - **Voice input**: microphone button uses the browser Speech Recognition API
   (`SpeechRecognition` / `webkitSpeechRecognition`, Chrome or Edge) in Spanish.
-  A final transcript is sent as a task. Microphone access requires HTTPS or a
+  The final transcript is left in the composer for review before sending. Microphone access requires HTTPS or a
   trusted localhost origin and browser permission.
 - **Voice output**: each assistant reply has a speaker button and an optional
-  “Leer respuestas” switch that uses on-device `speechSynthesis`. No audio is
-  stored by FlashOps.
+  “Leer respuestas” switch that uses browser `speechSynthesis` (local or remote voices depend on the browser). FlashOps does not persist browser audio. Browser speech services may process
+  audio remotely.
 
 Voice support is feature-detected. If a browser does not expose the API, the
 mic is marked unavailable and text chat still works.
@@ -39,8 +39,10 @@ The code uses only the Python standard library.
 
 Security properties:
 
-- OAuth state is HMAC-signed, single-use in practice by short expiry and a
-  random nonce; callback rejects tampered or expired state.
+- OAuth state is HMAC-signed and bound to an expiring HttpOnly browser flow
+  cookie. S256 PKCE protects the code exchange. A bounded one-use state ledger
+  rejects callback replay before contacting the provider. Real provider E2E
+  and independent review remain required before production exposure.
 - The provider email must be present and `email_verified`; access additionally
   requires an explicit server-side email allowlist.
 - Session cookie is `HttpOnly`, `SameSite=Lax`, `Secure` by default, and signed
