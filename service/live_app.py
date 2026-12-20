@@ -1419,7 +1419,10 @@ class Handler(StaticHandler):
 def serve():
     data = Path(os.getenv("FLASHOPS_LIVE_DATA", str(Path.home() / ".local/state/flashops-live")))
     port = int(os.getenv("FLASHOPS_LIVE_PORT", "18792"))
-    server = LimitedServer(("127.0.0.1", port), Handler)
+    bind_host = os.getenv("FLASHOPS_LIVE_HOST", "127.0.0.1").strip()
+    if bind_host not in {"127.0.0.1", "::1", "172.18.0.1"}:
+        raise RuntimeError("invalid_live_bind_host")
+    server = LimitedServer((bind_host, port), Handler)
     tenants = TenantStore(data / "tenants.sqlite3") if is_production() else None
     server.manager = LiveManager(data / "quota.sqlite3", tenants=tenants)
     server.identity = ProductionIdentity(tenants) if is_production() else (None if is_judge() else InnerOSIdentity())
