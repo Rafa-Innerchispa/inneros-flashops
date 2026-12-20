@@ -37,6 +37,17 @@
   avisa; si activa memoria o adjunta archivos estando en Nexus, la UI cambia a
   **Automático local**. Así una consulta Nexus general no queda bloqueada en
   silencio y los datos privados permanecen en modelos locales.
+- **Proyectos y continuidad:** producción guarda proyectos, conversaciones y
+  mensajes en SQLite por tenant/usuario, los lista en **Proyectos** y recupera
+  automáticamente el último chat al recargar. Ver
+  [PROJECTS_AND_CONTEXT.md](PROJECTS_AND_CONTEXT.md).
+- **Multimedia local:** producción acepta imágenes y videos cortos (30 s/25 MB)
+  con visión `qwen2.5vl:7b` en Ollama CPU AMD y Whisper/Piper locales; jueces
+  mantiene solo texto/PDF/DOCX.
+- **Contexto acotado:** producción envía al modelo los últimos 12 mensajes /
+  8,000 caracteres; el historial completo queda en SQLite. La UI muestra el
+  límite y recomienda iniciar un chat nuevo tras 20–30 interacciones o cambio
+  de tema/proyecto.
 - **Estado DNS:** `ralfi.pcdoctor.ai` resolvió y cargó en Chrome; Cloudflare
   DoH devuelve los IPs del túnel. Algunos resolvers locales conservaron caché
   negativa; no se modificó DNS ni Cloudflare en esta iteración.

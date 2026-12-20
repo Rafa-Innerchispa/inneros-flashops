@@ -8,6 +8,8 @@ let recorder=null, mediaStream=null, chunks=[], recordingStarted=0, recording=fa
 let attachments=[], history=[], fileLimits={max_files:8,max_bytes:26214400,accept:""};
 let capabilities={surface:"judge"}, conversationId=null;
 let promptMax=1000;
+let historyLimit={max_messages:6,max_chars:4000};
+let projects=[], savedConversations=[], activeProjectId=null;
 
 const strings={
   es:{
@@ -42,6 +44,7 @@ const strings={
     mcpLabel:"Herramientas InnerOS (MCP)",mcpOn:"MCP activo: correo, ops y capacidades autorizadas.",
     mcpLogin:"Inicia sesión para usar herramientas InnerOS.",mcpNeed:"Tu sesión no incluye permiso MCP.",
     mcpDisabled:"Las herramientas InnerOS están desactivadas por configuración del servidor (MCP).",
+    mcpProvider:"MCP requiere una sesión InnerAuth (no Google) con permisos autorizados.",
     identityAnon:"Modo público: sin memoria ni identidad. Consultas generales con modelos locales.",identityLogin:"Entrar con InnerOS",
     identityReady:"Sesión InnerOS: {name}. Puedes marcar Memoria InnerOS para consultar contexto autorizado.",
     identityLoggedOut:"Sesión cerrada. La memoria privada quedó bloqueada.",identityUnavailable:"El acceso InnerOS no está disponible ahora. La consulta general sigue funcionando sin memoria.",
@@ -67,7 +70,8 @@ const strings={
     personaBadgePublic:"Ralfi IA · voz directa, criterio de sistemas",personaBadgeOwner:"Ralfi IA · perfil fundador activo",
     personaDescPublic:"Voz curada: estratégica, directa, exigente con el detalle y centrada en evidencia.",
     personaDescOwner:"Voz pública + guía privada del fundador. Los detalles privados nunca se exponen.",
-    quotaLoginCta:"Iniciar sesión en Ralfi IA →"
+    quotaLoginCta:"Iniciar sesión en Ralfi IA →",
+    projectsBtn:"Proyectos",projectsTitle:"Proyectos y chats",projectNameLabel:"Nombre del proyecto",projectDescriptionLabel:"Descripción del proyecto",projectCreate:"Crear proyecto",activeProjectLabel:"Proyecto activo",projectNone:"Sin proyecto",projectsListTitle:"Mis proyectos",projectsEmpty:"Aún no hay proyectos en tu tenant.",chatsListTitle:"Chats guardados",chatsEmpty:"Aún no hay chats guardados.",projectsNote:"Los chats se guardan por usuario y tenant en SQLite. Un proyecto agrupa conversaciones y conserva su contexto.",projectCreated:"Proyecto creado y activado.",project_name:"Escribe un nombre para el proyecto.",project_not_found:"El proyecto ya no está disponible.",project_id:"Proyecto inválido.",conversationLoadError:"No se pudo cargar la conversación.",conversationsLoadError:"No se pudieron cargar los chats guardados.",projectsLoadError:"No se pudieron cargar los proyectos.",projectOpen:"Abrir",chatOpen:"Retomar",chatCurrent:"Actual",contextInfo:"Contexto: últimos {m} mensajes / {c} caracteres",historyRestored:"Conversación recuperada."
   },
   en:{
     evidence:"Evidence",source:"Source & limitations ↗",localIdentity:"RALFI IA · VOICE, TEXT AND CONTEXT",
@@ -101,6 +105,7 @@ const strings={
     mcpLabel:"InnerOS tools (MCP)",mcpOn:"MCP enabled: mail, ops and authorized capabilities.",
     mcpLogin:"Sign in to use InnerOS tools.",mcpNeed:"Your session lacks MCP permission.",
     mcpDisabled:"InnerOS tools are disabled by server configuration (MCP).",
+    mcpProvider:"MCP requires an InnerAuth session (not Google) with authorized permissions.",
     identityAnon:"Public mode: no memory or identity. General questions with local models.",identityLogin:"Sign in with InnerOS",
     identityReady:"InnerOS session: {name}. You may check InnerOS memory for authorized context.",
     identityLoggedOut:"Signed out. Private memory is locked again.",identityUnavailable:"InnerOS sign-in is unavailable now. General questions still work without memory.",
@@ -126,7 +131,8 @@ const strings={
     personaBadgePublic:"Ralfi IA · direct voice, systems judgment",personaBadgeOwner:"Ralfi IA · active founder profile",
     personaDescPublic:"Curated voice: strategic, direct, detail-demanding and evidence-centered.",
     personaDescOwner:"Public voice + private founder guidance. Private details are never exposed.",
-    quotaLoginCta:"Sign in to Ralfi IA →"
+    quotaLoginCta:"Sign in to Ralfi IA →",
+    projectsBtn:"Projects",projectsTitle:"Projects & chats",projectNameLabel:"Project name",projectDescriptionLabel:"Project description",projectCreate:"Create project",activeProjectLabel:"Active project",projectNone:"No project",projectsListTitle:"My projects",projectsEmpty:"No projects in your tenant yet.",chatsListTitle:"Saved chats",chatsEmpty:"No saved chats yet.",projectsNote:"Chats are stored per user and tenant in SQLite. A project groups conversations and keeps their context.",projectCreated:"Project created and activated.",project_name:"Enter a project name.",project_not_found:"That project is no longer available.",project_id:"Invalid project.",conversationLoadError:"Could not load the conversation.",conversationsLoadError:"Could not load saved chats.",projectsLoadError:"Could not load projects.",projectOpen:"Open",chatOpen:"Resume",chatCurrent:"Current",contextInfo:"Context: last {m} messages / {c} characters",historyRestored:"Conversation restored."
   }
 };
 const examples={
@@ -222,6 +228,7 @@ function renderIdentity(){
   $("loginGoogle").textContent=t("googleLogin");
   $("identityState").textContent=on?user.name:"Demo";
   $("logout").hidden=!on;
+  $("projectsBtn").hidden=!(on&&capabilities.surface==="production"&&capabilities.persist_chats);
   $("useMemory").disabled=!on||busy||!user.memory_allowed;
   if(!on||!user.memory_allowed)$("useMemory").checked=false;
   const mcpOk=capabilities.mcp_inneros&&on&&user.mcp_allowed;
@@ -240,10 +247,11 @@ function renderIdentity(){
     $("identityNote").textContent=identity.configured?t("identityAnon"):t("identityUnavailable");
   }
   $("useMemory").title=on?(user.memory_allowed?t("memoryOn"):t("memoryNeed")):t("memoryLogin");
-  $("useMcp").title=mcpOk?t("mcpOn"):(!on?t("mcpLogin"):t("mcpDisabled"));
+  $("useMcp").title=mcpOk?t("mcpOn"):(!on?t("mcpLogin"):(user.provider==="Google"?t("mcpProvider"):t("mcpDisabled")));
   setBusy(busy);
   if(on&&capabilities.surface==="production")loadFiles();
   else renderFiles([]);
+  if(!on||capabilities.surface!=="production"){closeProjects();projects=[];savedConversations=[];renderProjects();renderConversations();}
 }
 function setBusy(value){
   busy=value;
@@ -256,6 +264,8 @@ function setBusy(value){
   $("settingsModel").disabled=value||locked;
   $("logout").disabled=value;
   $("newChat").disabled=value||locked;
+  $("projectsBtn").disabled=value;
+  $("projectCreate").disabled=value||!identity.authenticated;
   $("useMemory").disabled=value||!identity.authenticated||!((identity.user||{}).memory_allowed);
   $("useMcp").disabled=value||!identity.authenticated||!capabilities.mcp_inneros||!((identity.user||{}).mcp_allowed);
   document.querySelectorAll("[data-example]").forEach(button=>button.disabled=value||locked);
@@ -287,6 +297,102 @@ async function loadFiles(){
     const data=await request("/api/live/files");
     renderFiles(data.files||[]);
   }catch(_){renderFiles([]);}
+}
+function saveActiveProject(){try{localStorage.setItem("ralfi.project",activeProjectId||"");}catch(_){}}
+function updateContextInfo(){
+  const el=$("contextInfo");if(!el)return;
+  el.textContent=t("contextInfo").replace("{m}",historyLimit.max_messages).replace("{c}",historyLimit.max_chars.toLocaleString(lang==="es"?"es-EC":"en-US"));
+}
+function renderProjects(){
+  const select=$("activeProjectSelect"),list=$("projectsList");
+  if(!select||!list)return;
+  const opts=[new Option(t("projectNone"),"")];
+  projects.forEach(p=>opts.push(new Option(p.name,p.id)));
+  select.replaceChildren(...opts);select.value=activeProjectId||"";
+  if(!projects.length){list.replaceChildren(h("div","settings-note",t("projectsEmpty")));return;}
+  list.replaceChildren(...projects.map(project=>{
+    const row=h("div","project-row"+(project.id===activeProjectId?" active":""));
+    const info=h("span");
+    info.append(h("b","",project.name),h("small","",`${project.description||"Sin descripción"} · ${project.conversation_count||0} chats`));
+    const open=h("button","",project.id===activeProjectId?t("chatCurrent"):t("projectOpen"));open.type="button";
+    open.addEventListener("click",()=>{activeProjectId=project.id;saveActiveProject();renderProjects();renderConversations();resetConversation();closeProjects();});
+    row.append(info,open);return row;
+  }));
+}
+function renderConversations(){
+  const list=$("conversationsList");if(!list)return;
+  const rows=activeProjectId?savedConversations.filter(c=>c.project_id===activeProjectId):savedConversations;
+  if(!rows.length){list.replaceChildren(h("div","settings-note",t("chatsEmpty")));return;}
+  list.replaceChildren(...rows.map(conv=>{
+    const row=h("div","conversation-row"+(conv.id===conversationId?" active":""));
+    const info=h("span");
+    const project=projects.find(p=>p.id===conv.project_id);
+    const when=new Date(conv.updated_at).toLocaleString(lang==="es"?"es-EC":"en-US",{month:"short",day:"numeric",hour:"2-digit",minute:"2-digit"});
+    info.append(h("b","",conv.title||"Nueva conversación"),h("small","",`${project?project.name+" · ":""}${conv.message_count||0} mensajes · ${when}`));
+    const open=h("button","",conv.id===conversationId?t("chatCurrent"):t("chatOpen"));open.type="button";
+    open.addEventListener("click",()=>loadConversation(conv.id));
+    row.append(info,open);return row;
+  }));
+}
+async function loadProjectData(autoResume=false){
+  if(!identity.authenticated||capabilities.surface!=="production"||!capabilities.persist_chats){
+    projects=[];savedConversations=[];renderProjects();renderConversations();return;
+  }
+  try{
+    const [pd,cd]=await Promise.all([request("/api/live/projects"),request("/api/live/conversations")]);
+    projects=pd.projects||[];savedConversations=cd.conversations||[];
+    let stored="";try{stored=localStorage.getItem("ralfi.project")||"";}catch(_){}
+    if(stored&&projects.some(p=>p.id===stored))activeProjectId=stored;
+    else if(!activeProjectId||!projects.some(p=>p.id===activeProjectId))activeProjectId=null;
+    renderProjects();renderConversations();
+    if(autoResume&&savedConversations.length&&!conversationId){
+      await loadConversation(savedConversations[0].id,true);
+    }
+  }catch(_){note("projectsLoadError");renderProjects();renderConversations();}
+}
+async function createProject(){
+  const name=$("projectName").value.trim();const description=$("projectDescription").value.trim();
+  if(!name){note("project_name");return;}
+  try{
+    const data=await request("/api/live/projects",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({name,description})});
+    const project=data.project;
+    projects=[project,...projects.filter(p=>p.id!==project.id)];
+    activeProjectId=project.id;saveActiveProject();
+    $("projectName").value="";$("projectDescription").value="";
+    renderProjects();renderConversations();resetConversation();note("projectCreated");
+  }catch(e){note(e.code&&strings[lang][e.code]?e.code:"projectError");}
+}
+async function loadConversation(id,quiet=false){
+  try{
+    const data=await request("/api/live/conversations/"+encodeURIComponent(id)+"/messages");
+    const rows=data.messages||[];const conv=savedConversations.find(c=>c.id===id);
+    conversationId=id;attachments=[];renderAttachments();
+    if(conv){activeProjectId=conv.project_id||null;saveActiveProject();renderProjects();renderConversations();}
+    const box=$("conversation");box.replaceChildren();
+    rows.forEach(row=>{
+      if(row.role==="user"){box.append(createUserCard(row.content,[]));}
+      else if(row.role==="assistant"){
+        const card=createAssistantCard();
+        const result={text:row.content,model:row.meta?.model_id||"historial",model_badge:"Historial",tokens_out:0,latency_ms:0,tokens_per_second:0,provider_spend_usd:0,provider_calls_cloud:0,truncated:false};
+        completeAssistantCard(card,{created_at:row.created_at,events:[],result});
+        box.append(card);
+      }
+    });
+    history=rows.filter(r=>r.role==="user"||r.role==="assistant").map(r=>({role:r.role,content:r.content}));
+    document.body.classList.add("chat-active");$("newChat").hidden=false;$("voiceNote").hidden=true;
+    atom("idle");status("historyRestored");updateContextInfo();closeProjects();scrollLatest(box.lastElementChild||box);
+  }catch(_){note("conversationLoadError");}
+}
+function boundedHistory(){
+  const maxM=historyLimit.max_messages||6,maxC=historyLimit.max_chars||4000;
+  const out=[];let total=0;
+  for(let i=history.length-1;i>=0&&out.length<maxM;i--){
+    const item=history[i],size=(item.content||"").length;
+    if(size>maxC)continue;
+    if(total+size>maxC&&out.length)break;
+    out.unshift(item);total+=size;
+  }
+  return out;
 }
 function formatBytes(n){
   if(!Number.isFinite(n))return "";
@@ -374,6 +480,8 @@ function setupSceneMotion(){
 }
 function openSettings(){$("settingsPanel").hidden=false;$("settingsBackdrop").hidden=false;$("settingsBtn").setAttribute("aria-expanded","true");}
 function closeSettings(){$("settingsPanel").hidden=true;$("settingsBackdrop").hidden=true;$("settingsBtn").setAttribute("aria-expanded","false");}
+function openProjects(){closeSettings();$("projectsPanel").hidden=false;$("projectsBackdrop").hidden=false;renderProjects();renderConversations();}
+function closeProjects(){$("projectsPanel").hidden=true;$("projectsBackdrop").hidden=true;}
 function setupSettings(){
   $("settingsBtn").addEventListener("click",()=>$("settingsPanel").hidden?openSettings():closeSettings());
   $("settingsClose").addEventListener("click",closeSettings);
@@ -384,6 +492,11 @@ function setupSettings(){
   $("autoVoiceInline").addEventListener("change",()=>setAutoVoice($("autoVoiceInline").checked));
   $("settingsMotion").addEventListener("click",()=>setEffectsPaused(!effectsPaused));
   if($("motionToggle"))$("motionToggle").addEventListener("click",()=>setEffectsPaused(!effectsPaused));
+  $("projectsBtn").addEventListener("click",()=>$("projectsPanel").hidden?openProjects():closeProjects());
+  $("projectsClose").addEventListener("click",closeProjects);
+  $("projectsBackdrop").addEventListener("click",closeProjects);
+  $("projectCreate").addEventListener("click",createProject);
+  $("activeProjectSelect").addEventListener("change",()=>{activeProjectId=$("activeProjectSelect").value||null;saveActiveProject();renderProjects();renderConversations();});
 }
 function scrollLatest(el){
   const behavior=effectsPaused?"auto":"smooth";
@@ -507,13 +620,13 @@ async function run(event){
   try{
     if(capabilities.persist_chats&&identity.authenticated&&!conversationId){
       try{
-        const conv=await request("/api/live/conversations",{method:"POST",headers:{"Content-Type":"application/json"},body:"{}"});
+        const conv=await request("/api/live/conversations",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({title:prompt.slice(0,80),project_id:activeProjectId})});
         conversationId=conv.id;
       }catch(_){}
     }
     let task=await request("/api/live/tasks",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({
       prompt,language:lang,with_memory:$("useMemory").checked,with_mcp:$("useMcp").checked,
-      model:modelAtSend,history:history.slice(-6),file_ids:fileIds,conversation_id:conversationId
+      model:modelAtSend,history:boundedHistory(),file_ids:fileIds,conversation_id:conversationId,project_id:activeProjectId
     })});
     atom(task.status);status(task.status);
     let polls=0;
@@ -529,9 +642,9 @@ async function run(event){
     }
     completeAssistantCard(pending,task);
     history.push({role:"user",content:prompt},{role:"assistant",content:task.result.text});
-    if(history.length>6)history=history.slice(-6);
     attachments=[];renderAttachments();$("prompt").value="";updateCount();
-    status("completed");atom("completed");scrollLatest(pending);
+    updateContextInfo();status("completed");atom("completed");scrollLatest(pending);
+    if(capabilities.persist_chats&&identity.authenticated){loadProjectData(false);}
     if(autoVoice)await speakLocal(task.result.text,pending.querySelector("audio"),$("voiceNote"));
   }catch(e){
     const key=e.code&&strings[lang][e.code]?e.code:e.message==="tooLong"?"tooLong":"network";
@@ -544,23 +657,18 @@ async function resetConversation(){
   document.body.classList.remove("chat-active");$("newChat").hidden=true;
   $("prompt").value="";updateCount();$("voiceNote").hidden=true;status("idle");atom("idle");
   conversationId=null;
-  if(capabilities.persist_chats&&identity.authenticated){
-    try{
-      const conv=await request("/api/live/conversations",{method:"POST",headers:{"Content-Type":"application/json"},body:"{}"});
-      conversationId=conv.id;
-    }catch(_){}
-  }
+  updateContextInfo();renderConversations();
   window.scrollTo({top:0,behavior:effectsPaused?"auto":"smooth"});
   if(ready)$("prompt").focus();
 }
 function setLanguage(){
   document.documentElement.lang=lang;$("language").textContent=lang==="es"?"EN":"ES";
   document.querySelectorAll("[data-t]").forEach(el=>{el.innerHTML=t(el.dataset.t);});
-  $("prompt").placeholder=t("placeholder");$("newChat").textContent=t("newChat");
+  $("prompt").placeholder=t("placeholder");$("newChat").textContent=t("newChat");$("projectsBtn").textContent=t("projectsBtn");
   $("login").textContent=t("identityLogin");$("loginGoogle").textContent=t("googleLogin");
   if(!recording)$("mic").textContent=t("voiceStart");
   if(!busy)status(ready?(capabilities.nexus_lane?"idleNexus":"idle"):"connecting");
-  renderIdentity();renderModels();renderPersona();renderAttachments();applyMotion();
+  renderIdentity();renderModels();renderPersona();renderProjects();renderConversations();renderAttachments();updateContextInfo();applyMotion();
 }
 function stopTracks(){if(mediaStream){mediaStream.getTracks().forEach(track=>track.stop());mediaStream=null;}}
 async function transcribe(){
@@ -643,6 +751,7 @@ async function boot(){
   try{
     const session=await request("/api/live/session");
     models=session.models||[];fileLimits=session.file_limits||fileLimits;
+    historyLimit=session.history_limits||historyLimit;
     persona=session.persona||persona;
     promptMax=session.max_prompt_chars||1000;$("prompt").maxLength=promptMax;updateCount();
     $("fileInput").accept=fileLimits.accept||"";
@@ -652,11 +761,12 @@ async function boot(){
     capabilities=session.capabilities||capabilities;
     if(capabilities.surface==="judge"&&session.default_model)selectedModel=session.default_model;
     ready=true;setBusy(false);
-    document.body.classList.add("ready");renderModels();renderIdentity();renderPersona();applyMotion();
+    document.body.classList.add("ready");renderModels();renderIdentity();renderPersona();renderProjects();renderConversations();updateContextInfo();applyMotion();
     status(session.nexus_available?"idleNexus":"idle");
     if(new URLSearchParams(location.search).get("login")==="failed"){
       note("loginFailed");history.replaceState({},"","/");
     }
+    if(identity.authenticated&&capabilities.persist_chats&&capabilities.surface==="production")await loadProjectData(true);
   }catch(_){status("network",true);}
 }
 boot();

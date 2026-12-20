@@ -73,6 +73,59 @@ class TenantStoreTests(unittest.TestCase):
             self.assertEqual(store.list_files_for_user(guest), [])
             self.assertTrue(store.can_access_file(admin, store.get_file(other_file["id"])))
 
+    def test_projects_group_conversations_and_auto_title(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            store = TenantStore(Path(tmp) / "t.db")
+            store.ensure_tenant("isckcon", "ISKCON", "company")
+            store.ensure_user("isckcon", "equipo1", role="employee", status="approved")
+            project = store.create_project("isckcon", "equipo1", "Proyecto Kirtan", "Organizar actividades")
+            self.assertEqual(project["name"], "Proyecto Kirtan")
+            conv = store.create_conversation(
+                "isckcon", "equipo1", "Nueva conversación", project_id=project["id"]
+            )
+            store.append_message(
+                conv["id"], "isckcon", "equipo1", "user",
+                "Necesitamos organizar el próximo festival de Kirtan",
+            )
+            store.append_message(
+                conv["id"], "isckcon", "equipo1", "assistant", "Propongo tres pasos."
+            )
+            conversations = store.list_conversations_filtered(
+                "isckcon", "equipo1", project_id=project["id"]
+            )
+            self.assertEqual(len(conversations), 1)
+            self.assertEqual(conversations[0]["project_id"], project["id"])
+            self.assertEqual(conversations[0]["message_count"], 2)
+            self.assertIn("festival de Kirtan", conversations[0]["title"])
+            projects = store.list_projects("isckcon")
+            self.assertEqual(projects[0]["conversation_count"], 1)
+            with self.assertRaises(ValueError):
+                store.create_conversation("isckcon", "equipo1", project_id="proj_missing")
+
+    def test_media_extensions_are_production_only(self):
+        self.assertIn(".png", live_app.PRODUCTION_FILE_EXTENSIONS)
+        self.assertIn(".mp4", live_app.PRODUCTION_FILE_EXTENSIONS)
+        self.assertNotIn(".png", live_app.JUDGE_FILE_EXTENSIONS)
+        self.assertNotIn(".mp4", live_app.JUDGE_FILE_EXTENSIONS)
+
+    def test_mcp_requires_innerauth_provider(self):
+        env = {
+            "RALFI_ADMIN_EMAILS": "admin@example.test",
+            "RALFI_ADMIN_USERNAMES": "admin",
+            "RALFI_ADMIN_TENANT": "innerchispa",
+            "FLASHOPS_MCP_ENABLED": "1",
+        }
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.dict(os.environ, env, clear=False):
+            store = TenantStore(Path(tmp) / "t.db")
+            google_admin = store.resolve_login_user(
+                provider="Google", email="admin@example.test", username="admin@example.test"
+            )
+            inner_admin = store.resolve_login_user(
+                provider="InnerOS", email="admin@example.test", username="admin"
+            )
+        self.assertFalse(google_admin["mcp_allowed"])
+        self.assertTrue(inner_admin["mcp_allowed"])
+
 
 class ProductionIdentityTests(unittest.TestCase):
     def test_google_begin_uses_pkce_and_configured_redirect(self):

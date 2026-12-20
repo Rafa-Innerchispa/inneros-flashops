@@ -41,8 +41,8 @@ TASK_TTL = 3600 if PRODUCTION else 600
 MAX_FILES = 8 if PRODUCTION else 3
 MAX_FILE_BYTES = (25 if PRODUCTION else 5) * 1024 * 1024
 MAX_FILE_TEXT_TOTAL = 16000
-MAX_HISTORY = 6
-MAX_HISTORY_CHARS = 4000
+MAX_HISTORY = 12 if PRODUCTION else 6
+MAX_HISTORY_CHARS = 8000 if PRODUCTION else 4000
 MAX_FILE_NAME = 120
 
 JUDGE_FILE_EXTENSIONS = {
@@ -52,16 +52,27 @@ JUDGE_FILE_EXTENSIONS = {
     ".cpp", ".hpp", ".cs", ".go", ".rs", ".rb", ".php", ".vue", ".svelte", ".toml",
     ".pdf", ".docx",
 }
-PRODUCTION_FILE_EXTENSIONS = set(JUDGE_FILE_EXTENSIONS)
+PRODUCTION_MEDIA_EXTENSIONS = {
+    ".jpg", ".jpeg", ".png", ".gif", ".webp", ".bmp", ".heic", ".heif", ".tif", ".tiff",
+    ".mp4", ".webm", ".mov", ".mkv", ".m4v", ".avi",
+}
+PRODUCTION_FILE_EXTENSIONS = set(JUDGE_FILE_EXTENSIONS) | PRODUCTION_MEDIA_EXTENSIONS
 FILE_EXTENSIONS = PRODUCTION_FILE_EXTENSIONS if PRODUCTION else JUDGE_FILE_EXTENSIONS
 FILE_ACCEPT = ",".join(sorted(FILE_EXTENSIONS))
-FILE_MIMES = {
+JUDGE_FILE_MIMES = {
     "application/pdf",
     "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
     "application/json", "application/xml", "application/x-yaml", "application/yaml",
     "application/javascript", "application/x-javascript", "application/x-sh",
     "application/octet-stream",
 }
+PRODUCTION_FILE_MIMES = JUDGE_FILE_MIMES | {
+    "image/jpeg", "image/png", "image/gif", "image/webp", "image/bmp",
+    "image/heic", "image/heif", "image/tiff",
+    "video/mp4", "video/webm", "video/quicktime", "video/x-matroska",
+    "video/x-m4v", "video/x-msvideo",
+}
+FILE_MIMES = PRODUCTION_FILE_MIMES if PRODUCTION else JUDGE_FILE_MIMES
 PUBLIC_ASSETS = {
     "/": ("live.html", "text/html; charset=utf-8"),
     "/live.css": ("live.css", "text/css; charset=utf-8"),
@@ -913,6 +924,10 @@ class Handler(StaticHandler):
                     "models": public_models(user),
                     "default_model": default_model(user),
                     "nexus_available": nexus_available(),
+                    "history_limits": {
+                        "max_messages": MAX_HISTORY,
+                        "max_chars": MAX_HISTORY_CHARS,
+                    },
                     "file_limits": {"max_files": MAX_FILES, "max_bytes": MAX_FILE_BYTES, "accept": FILE_ACCEPT},
                     "capabilities": capabilities(),
                     "identity": identity.status(owner) if identity else
@@ -926,11 +941,20 @@ class Handler(StaticHandler):
                 if not profile:
                     raise Denied(401, "session_required")
                 user = profile["user"]
+                project_id = parse_qs(urlsplit(self.path).query).get("project_id", [""])[0].strip() or None
                 self.json(200, {
-                    "conversations": manager.tenants.list_conversations(
-                        user["tenant_id"], user["username"]
+                    "conversations": manager.tenants.list_conversations_filtered(
+                        user["tenant_id"], user["username"], project_id=project_id
                     )
                 })
+            elif path == "/api/live/projects":
+                if not is_production() or not identity or not manager.tenants:
+                    raise Denied(404, "not_found")
+                profile = identity.profile(self.owner())
+                if not profile:
+                    raise Denied(401, "session_required")
+                user = profile["user"]
+                self.json(200, {"projects": manager.tenants.list_projects(user["tenant_id"])})
             elif path.startswith("/api/live/conversations/") and path.endswith("/messages"):
                 if not is_production() or not identity or not manager.tenants:
                     raise Denied(404, "not_found")
@@ -1012,6 +1036,7 @@ class Handler(StaticHandler):
             "/api/live/speak",
             "/api/live/files",
             "/api/live/conversations",
+            "/api/live/projects",
             "/api/admin/users",
             "/api/admin/files/assign",
             "/api/auth/logout",
@@ -1104,6 +1129,26 @@ class Handler(StaticHandler):
                     raise Denied(400, "assignee_not_in_tenant") from exc
                 self.json(200, {"file_id": file_id, "assigned_to": assigned})
                 return
+            if path == "/api/live/projects":
+                if not is_production() or not identity or not self.server.manager.tenants:
+                    raise Denied(404, "not_found")
+                if not isinstance(body, dict):
+                    raise Denied(400, "fields")
+                if set(body) - {"name", "description"}:
+                    raise Denied(400, "fields")
+                name = str(body.get("name") or "").strip()[:120]
+                description = str(body.get("description") or "").strip()[:1200]
+                if not name:
+                    raise Denied(400, "project_name")
+                try:
+                    project = self.server.manager.tenants.create_project(
+                        profile["user"]["tenant_id"], profile["user"]["username"],
+                        name, description,
+                    )
+                except ValueError as exc:
+                    raise Denied(400, "project_name") from exc
+                self.json(201, {"project": project})
+                return
             if path == "/api/live/conversations":
                 if not is_production() or not identity or not self.server.manager.tenants:
                     raise Denied(404, "not_found")
@@ -1112,13 +1157,23 @@ class Handler(StaticHandler):
                     raise Denied(401, "session_required")
                 user = profile["user"]
                 title = body.get("title") if isinstance(body, dict) else ""
-                conv = self.server.manager.tenants.create_conversation(
-                    user["tenant_id"], user["username"], str(title or "")
-                )
+                project_id = body.get("project_id") if isinstance(body, dict) else None
+                if project_id is not None and (
+                    not isinstance(project_id, str) or len(project_id) > 64
+                ):
+                    raise Denied(400, "project_id")
+                try:
+                    conv = self.server.manager.tenants.create_conversation(
+                        user["tenant_id"], user["username"], str(title or ""),
+                        project_id=project_id,
+                    )
+                except ValueError as exc:
+                    raise Denied(400, "project_not_found") from exc
                 self.json(201, conv)
                 return
             if not isinstance(body, dict) or set(body) - {
-                "prompt", "language", "with_memory", "with_mcp", "model", "history", "file_ids", "conversation_id"
+                "prompt", "language", "with_memory", "with_mcp", "model", "history", "file_ids",
+                "conversation_id", "project_id",
             }:
                 raise Denied(400, "fields")
             if not isinstance(body.get("language", "es"), str):
@@ -1132,6 +1187,16 @@ class Handler(StaticHandler):
                 not isinstance(conversation_id, str) or len(conversation_id) > 64
             ):
                 raise Denied(400, "conversation_id")
+            project_id = body.get("project_id")
+            if project_id is not None and (
+                not isinstance(project_id, str) or len(project_id) > 64
+            ):
+                raise Denied(400, "project_id")
+            if project_id and profile and self.server.manager.tenants:
+                if not self.server.manager.tenants.get_project(
+                    project_id, profile["user"]["tenant_id"]
+                ):
+                    raise Denied(400, "project_not_found")
             model_id = body.get("model", "auto")
             if not isinstance(model_id, str) or model_id not in MODEL_CATALOG:
                 raise Denied(400, "model_not_allowed")

@@ -16,6 +16,7 @@
     <span id="identityState">Demo</span>
     <button id="logout" type="button" hidden>Salir</button>
     <button id="newChat" type="button" hidden>Nueva conversación</button>
+    <button id="projectsBtn" type="button" hidden>Proyectos</button>
     <a href="/evidence" data-t="evidence" class="nav-link">Evidencia</a>
     <button id="settingsBtn" type="button" aria-expanded="false">Detalles ↗</button>
     <button id="language" type="button">EN</button>
@@ -67,12 +68,13 @@
         </div>
         <div class="composer-tools">
           <div class="input-tools">
-            <button type="button" id="attachBtn" class="tool-btn" title="Adjuntar PDF, DOCX, texto o código" data-t="attach">Adjuntar</button>
+            <button type="button" id="attachBtn" class="tool-btn" title="Adjuntar PDF, DOCX, texto, código, imagen o video corto" data-t="attach">Adjuntar</button>
             <input id="fileInput" type="file" hidden multiple>
             <select id="modelSelect" class="model-select" aria-label="Modelo local"></select>
             <label class="memory-option"><input type="checkbox" id="useMemory" disabled> <span data-t="memoryLabel">Memoria InnerOS</span></label>
             <label class="memory-option" id="mcpWrap" hidden><input type="checkbox" id="useMcp" disabled> <span data-t="mcpLabel">Herramientas InnerOS (MCP)</span></label>
             <span id="count">0 / 4000</span>
+            <span id="contextInfo" class="context-info"></span>
           </div>
           <label class="memory-option read-option"><input type="checkbox" id="autoVoiceInline"> <span data-t="readToggle">Leer respuestas</span></label>
         </div>
@@ -104,6 +106,25 @@
   </div>
   <div id="filesPanel" class="files-panel" hidden><h3 data-t="filesTitle">Archivos disponibles</h3><div id="filesList" class="files-list"></div></div>
   <p class="settings-note" data-t="settingsNote">Texto, voz y archivos se procesan en servidores privados. Con Nexus, la pregunta general se envía a Fireworks; la memoria autenticada y los archivos adjuntos solo se usan con modelos locales.</p>
+</aside>
+
+<div id="projectsBackdrop" class="settings-backdrop" hidden></div>
+<aside class="settings-panel projects-panel" id="projectsPanel" hidden aria-label="Proyectos y chats">
+  <div class="settings-head"><div><span class="eyebrow">RALFI IA</span><h2 data-t="projectsTitle">Proyectos y chats</h2></div><button id="projectsClose" type="button" aria-label="Cerrar">×</button></div>
+  <div class="project-create">
+    <label class="sr-only" for="projectName" data-t="projectNameLabel">Nombre del proyecto</label>
+    <input id="projectName" type="text" maxlength="120" placeholder="Nuevo proyecto…" autocomplete="off">
+    <label class="sr-only" for="projectDescription" data-t="projectDescriptionLabel">Descripción del proyecto</label>
+    <textarea id="projectDescription" rows="2" maxlength="1200" placeholder="Objetivo o contexto del proyecto…"></textarea>
+    <button id="projectCreate" class="small-btn" type="button" data-t="projectCreate">Crear proyecto</button>
+  </div>
+  <div class="project-active-row">
+    <label for="activeProjectSelect" data-t="activeProjectLabel">Proyecto activo</label>
+    <select id="activeProjectSelect"></select>
+  </div>
+  <div class="files-panel"><h3 data-t="projectsListTitle">Mis proyectos</h3><div id="projectsList" class="files-list"></div></div>
+  <div class="files-panel"><h3 data-t="chatsListTitle">Chats guardados</h3><div id="conversationsList" class="files-list"></div></div>
+  <p class="settings-note" data-t="projectsNote">Los chats se guardan por usuario y tenant en SQLite. Un proyecto agrupa conversaciones y conserva su contexto.</p>
 </aside>
 
 <footer><span>InnerChispa LLC · Fireworks Buildathon 2026</span><a href="https://github.com/Rafa-Innerchispa/inneros-flashops" target="_blank" rel="noopener" data-t="source">Código y límites ↗</a></footer>

@@ -17,6 +17,9 @@ adjuntos nunca se envían a Nexus. La UI incluye orbe/planeta 3D, chat con input
 siempre visible, archivos, voz local y responsive móvil.
 Ver [RALFI_PERSONA.md](docs/RALFI_PERSONA.md) y
 [Live workspace, voz, identidad y mediciones](docs/LIVE_WORKSPACE.md).
+Producción incluye proyectos, chats persistentes con recuperación automática,
+reconocimiento local de imágenes y videos cortos, y límites explícitos de
+contexto. Ver [PROJECTS_AND_CONTEXT.md](docs/PROJECTS_AND_CONTEXT.md).
 The private `/chat` workspace now has a minimal v0.4 product view with
 technical controls behind **Detalles**. See
 [Public experience and trust boundaries](docs/PUBLIC_EXPERIENCE.md).

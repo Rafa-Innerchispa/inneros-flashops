@@ -122,12 +122,13 @@ def _extract_docx(raw):
 def _vision_describe(raw, mime):
     import base64
 
-    model = os.getenv("RALFI_VISION_MODEL", "llava:7b")
+    model = os.getenv("RALFI_VISION_MODEL", "qwen2.5vl:7b")
     url = os.getenv("RALFI_VISION_URL", "http://127.0.0.1:11434/api/chat")
     payload = json.dumps(
         {
             "model": model,
             "stream": False,
+            "options": {"num_ctx": 4096, "num_predict": 160, "temperature": 0.1},
             "messages": [
                 {
                     "role": "user",
@@ -150,7 +151,7 @@ def _video_context(raw, name):
     with tempfile.TemporaryDirectory(prefix="ralfi-vid-") as temp:
         source = Path(temp) / "input.bin"
         source.write_bytes(raw)
-        audio = subprocess.run(
+        audio_result = subprocess.run(
             [
                 "/usr/bin/ffmpeg",
                 "-nostdin",
@@ -172,37 +173,63 @@ def _video_context(raw, name):
             ],
             capture_output=True,
             timeout=90,
-            check=True,
-        ).stdout
-        frame = Path(temp) / "frame.jpg"
-        subprocess.run(
-            [
-                "/usr/bin/ffmpeg",
-                "-nostdin",
-                "-hide_banner",
-                "-loglevel",
-                "error",
-                "-i",
-                str(source),
-                "-t",
-                "2",
-                "-vframes",
-                "1",
-                str(frame),
-            ],
-            capture_output=True,
-            timeout=60,
-            check=True,
+            check=False,
         )
+        audio = audio_result.stdout if audio_result.returncode == 0 else b""
+        try:
+            duration = float(
+                subprocess.check_output(
+                    [
+                        "/usr/bin/ffprobe",
+                        "-v", "error",
+                        "-show_entries", "format=duration",
+                        "-of", "default=nw=1:nk=1",
+                        str(source),
+                    ],
+                    timeout=20,
+                    text=True,
+                ).strip()
+            )
+        except Exception:
+            duration = 3.0
+        duration = max(0.1, min(duration, float(VIDEO_MAX_SECONDS)))
+        timestamps = [0.0]
+        if duration > 4:
+            timestamps.append(duration / 2)
+        if duration > 8:
+            timestamps.append(max(0.0, duration - 0.5))
         parts = [f"Video: {name}"]
         if len(audio) >= 16000:
-            tr = transcribe(audio, "audio/wav")
-            parts.append("Audio/transcripción: " + tr.get("text", ""))
-        if frame.is_file():
             try:
-                parts.append("Frame: " + _vision_describe(frame.read_bytes(), "image/jpeg"))
+                tr = transcribe(audio, "audio/wav")
+                parts.append("Audio/transcripción: " + tr.get("text", ""))
             except Exception:
-                parts.append("Frame: (visión local no disponible)")
+                parts.append("Audio: sin voz reconocible o transcripción local no disponible")
+        for index, timestamp in enumerate(sorted(set(round(t, 2) for t in timestamps))[:3], 1):
+            frame_result = subprocess.run(
+                [
+                    "/usr/bin/ffmpeg",
+                    "-nostdin",
+                    "-hide_banner",
+                    "-loglevel", "error",
+                    "-ss", str(timestamp),
+                    "-i", str(source),
+                    "-frames:v", "1",
+                    "-f", "image2pipe",
+                    "-vcodec", "mjpeg",
+                    "pipe:1",
+                ],
+                capture_output=True,
+                timeout=60,
+                check=False,
+            )
+            if frame_result.returncode == 0 and frame_result.stdout:
+                try:
+                    parts.append(
+                        f"Frame {index}: " + _vision_describe(frame_result.stdout, "image/jpeg")
+                    )
+                except Exception as exc:
+                    parts.append(f"Frame {index}: (visión local no disponible: {type(exc).__name__})")
         return "\n".join(parts), "Vídeo"
 
 

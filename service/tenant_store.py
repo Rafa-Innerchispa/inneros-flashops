@@ -39,10 +39,22 @@ CREATE TABLE IF NOT EXISTS users (
 );
 CREATE INDEX IF NOT EXISTS idx_users_email ON users(email);
 CREATE INDEX IF NOT EXISTS idx_users_username ON users(username);
+CREATE TABLE IF NOT EXISTS projects (
+  id TEXT PRIMARY KEY,
+  tenant_id TEXT NOT NULL,
+  created_by TEXT NOT NULL,
+  name TEXT NOT NULL,
+  description TEXT NOT NULL DEFAULT '',
+  status TEXT NOT NULL DEFAULT 'active',
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_projects_tenant ON projects(tenant_id, updated_at DESC);
 CREATE TABLE IF NOT EXISTS conversations (
   id TEXT PRIMARY KEY,
   tenant_id TEXT NOT NULL,
   username TEXT NOT NULL,
+  project_id TEXT,
   title TEXT NOT NULL,
   created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL
@@ -141,6 +153,12 @@ class TenantStore:
         ):
             if name not in user_cols:
                 conn.execute(f"ALTER TABLE users ADD COLUMN {name} {ddl}")
+        conversation_cols = cols("conversations")
+        if "project_id" not in conversation_cols:
+            conn.execute("ALTER TABLE conversations ADD COLUMN project_id TEXT")
+        conn.execute(
+            "CREATE INDEX IF NOT EXISTS idx_conv_project ON conversations(project_id, updated_at DESC)"
+        )
 
     def ensure_tenant(self, tenant_id: str, name: str = "", kind: str = "company") -> None:
         tenant_id = (tenant_id or "").strip()[:64]
@@ -272,7 +290,9 @@ class TenantStore:
                 "tenant_id": tenant_id,
                 "is_admin": True,
                 "memory_allowed": True,
-                "mcp_allowed": _truthy("FLASHOPS_MCP_ENABLED"),
+                # MCP router uses InnerAuth OAuth passthrough; Google access
+                # tokens are not accepted by that gateway.
+                "mcp_allowed": provider == "InnerOS" and _truthy("FLASHOPS_MCP_ENABLED"),
             }
 
         existing = self.find_user(email) or self.find_user(username)
@@ -310,34 +330,147 @@ class TenantStore:
         }
 
     def list_conversations(self, tenant_id: str, username: str, *, limit: int = 40) -> list[dict[str, Any]]:
+        return self.list_conversations_filtered(tenant_id, username, limit=limit)
+
+    def create_project(
+        self,
+        tenant_id: str,
+        created_by: str,
+        name: str,
+        description: str = "",
+    ) -> dict[str, Any]:
+        project_id = "proj_" + secrets.token_urlsafe(14)
+        name = (name or "").strip()[:120]
+        description = (description or "").strip()[:1200]
+        if not name:
+            raise ValueError("project_name")
+        now = _utc()
+        with closing(sqlite3.connect(str(self.path), timeout=5)) as conn:
+            conn.execute(
+                """INSERT INTO projects
+                   (id, tenant_id, created_by, name, description, status, created_at, updated_at)
+                   VALUES (?,?,?,?,?,?,?,?)""",
+                (project_id, tenant_id, created_by, name, description, "active", now, now),
+            )
+            conn.commit()
+        return {
+            "id": project_id,
+            "tenant_id": tenant_id,
+            "created_by": created_by,
+            "name": name,
+            "description": description,
+            "status": "active",
+            "created_at": now,
+            "updated_at": now,
+            "conversation_count": 0,
+        }
+
+    def get_project(self, project_id: str, tenant_id: str) -> dict[str, Any] | None:
+        project_id = (project_id or "").strip()
+        if not project_id:
+            return None
+        with closing(sqlite3.connect(str(self.path), timeout=5)) as conn:
+            conn.row_factory = sqlite3.Row
+            row = conn.execute(
+                """SELECT p.id, p.tenant_id, p.created_by, p.name, p.description, p.status,
+                          p.created_at, p.updated_at,
+                          (SELECT COUNT(*) FROM conversations c
+                           WHERE c.project_id=p.id AND c.tenant_id=p.tenant_id) AS conversation_count
+                   FROM projects p WHERE p.id=? AND p.tenant_id=?""",
+                (project_id, tenant_id),
+            ).fetchone()
+        return dict(row) if row else None
+
+    def list_projects(self, tenant_id: str, *, limit: int = 100) -> list[dict[str, Any]]:
         with closing(sqlite3.connect(str(self.path), timeout=5)) as conn:
             conn.row_factory = sqlite3.Row
             rows = conn.execute(
-                """SELECT id, title, created_at, updated_at FROM conversations
-                   WHERE tenant_id=? AND username=? ORDER BY updated_at DESC LIMIT ?""",
-                (tenant_id, username, limit),
+                """SELECT p.id, p.tenant_id, p.created_by, p.name, p.description, p.status,
+                          p.created_at, p.updated_at,
+                          (SELECT COUNT(*) FROM conversations c
+                           WHERE c.project_id=p.id AND c.tenant_id=p.tenant_id) AS conversation_count
+                   FROM projects p WHERE p.tenant_id=?
+                   ORDER BY p.updated_at DESC LIMIT ?""",
+                (tenant_id, limit),
             ).fetchall()
         return [dict(row) for row in rows]
 
-    def create_conversation(self, tenant_id: str, username: str, title: str = "") -> dict[str, Any]:
+    def list_conversations_filtered(
+        self,
+        tenant_id: str,
+        username: str,
+        *,
+        limit: int = 40,
+        project_id: str | None = None,
+    ) -> list[dict[str, Any]]:
+        with closing(sqlite3.connect(str(self.path), timeout=5)) as conn:
+            conn.row_factory = sqlite3.Row
+            if project_id:
+                rows = conn.execute(
+                    """SELECT c.id, c.title, c.created_at, c.updated_at, c.project_id,
+                              (SELECT COUNT(*) FROM messages m WHERE m.conversation_id=c.id) AS message_count
+                       FROM conversations c
+                       WHERE c.tenant_id=? AND c.username=? AND c.project_id=?
+                       ORDER BY c.updated_at DESC LIMIT ?""",
+                    (tenant_id, username, project_id, limit),
+                ).fetchall()
+            else:
+                rows = conn.execute(
+                    """SELECT c.id, c.title, c.created_at, c.updated_at, c.project_id,
+                              (SELECT COUNT(*) FROM messages m WHERE m.conversation_id=c.id) AS message_count
+                       FROM conversations c
+                       WHERE c.tenant_id=? AND c.username=?
+                       ORDER BY c.updated_at DESC LIMIT ?""",
+                    (tenant_id, username, limit),
+                ).fetchall()
+        return [dict(row) for row in rows]
+
+    def create_conversation(
+        self,
+        tenant_id: str,
+        username: str,
+        title: str = "",
+        *,
+        project_id: str | None = None,
+    ) -> dict[str, Any]:
         cid = "conv_" + secrets.token_urlsafe(16)
         now = _utc()
         title = (title or "Nueva conversación")[:120]
+        project_id = (project_id or "").strip() or None
+        if project_id and not self.get_project(project_id, tenant_id):
+            raise ValueError("project_not_found")
         with closing(sqlite3.connect(str(self.path), timeout=5)) as conn:
             conn.execute(
-                """INSERT INTO conversations (id, tenant_id, username, title, created_at, updated_at)
-                   VALUES (?,?,?,?,?,?)""",
-                (cid, tenant_id, username, title, now, now),
+                """INSERT INTO conversations
+                   (id, tenant_id, username, project_id, title, created_at, updated_at)
+                   VALUES (?,?,?,?,?,?,?)""",
+                (cid, tenant_id, username, project_id, title, now, now),
             )
             conn.commit()
-        return {"id": cid, "title": title, "created_at": now, "updated_at": now}
+        return {
+            "id": cid,
+            "title": title,
+            "project_id": project_id,
+            "created_at": now,
+            "updated_at": now,
+        }
 
     def touch_conversation(self, conversation_id: str, tenant_id: str, username: str) -> None:
         with closing(sqlite3.connect(str(self.path), timeout=5)) as conn:
+            now = _utc()
             conn.execute(
                 """UPDATE conversations SET updated_at=? WHERE id=? AND tenant_id=? AND username=?""",
-                (_utc(), conversation_id, tenant_id, username),
+                (now, conversation_id, tenant_id, username),
             )
+            row = conn.execute(
+                "SELECT project_id FROM conversations WHERE id=? AND tenant_id=? AND username=?",
+                (conversation_id, tenant_id, username),
+            ).fetchone()
+            if row and row[0]:
+                conn.execute(
+                    "UPDATE projects SET updated_at=? WHERE id=? AND tenant_id=?",
+                    (now, row[0], tenant_id),
+                )
             conn.commit()
 
     def get_messages(self, conversation_id: str, tenant_id: str, username: str, *, limit: int = 80) -> list[dict[str, Any]]:
@@ -390,6 +523,20 @@ class TenantStore:
             ).fetchone()
             if not ok:
                 raise KeyError("conversation_not_found")
+            if role == "user":
+                current = conn.execute(
+                    "SELECT title FROM conversations WHERE id=?", (conversation_id,)
+                ).fetchone()
+                previous_user_messages = conn.execute(
+                    "SELECT COUNT(*) FROM messages WHERE conversation_id=? AND role='user'",
+                    (conversation_id,),
+                ).fetchone()[0]
+                if previous_user_messages == 0 and current and current[0] in ("", "Nueva conversación"):
+                    title = " ".join(content.strip().split())[:80] or "Nueva conversación"
+                    conn.execute(
+                        "UPDATE conversations SET title=? WHERE id=?",
+                        (title, conversation_id),
+                    )
             conn.execute(
                 """INSERT INTO messages (conversation_id, role, content, meta_json, created_at)
                    VALUES (?,?,?,?,?)""",
