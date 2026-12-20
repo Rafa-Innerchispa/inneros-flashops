@@ -1,0 +1,16 @@
+[Unit]
+Description=Register OAuth-verified Ralfi guests as trial-only Hub tenants
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+WorkingDirectory=%h/.local/share/inneros-ralfi-production/current
+Environment=PYTHONPATH=%h/.local/share/inneros-ralfi-production/current
+EnvironmentFile=%h/.local/state/inneros-ralfi-production/hub-ralfi-sync.env
+ExecStart=/usr/bin/python3 scripts/oauth_trial_hub_sync.py
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectHome=read-only
+ReadWritePaths=%h/.local/state/inneros-ralfi-production

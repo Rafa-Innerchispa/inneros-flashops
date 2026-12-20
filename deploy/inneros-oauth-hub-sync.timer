@@ -1,0 +1,10 @@
+[Unit]
+Description=Periodic verified OAuth guest sync to Hub
+
+[Timer]
+OnCalendar=*-*-* *:12/15:00 UTC
+RandomizedDelaySec=45
+Persistent=true
+
+[Install]
+WantedBy=timers.target
