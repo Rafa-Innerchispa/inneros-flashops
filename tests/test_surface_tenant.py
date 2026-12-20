@@ -187,3 +187,23 @@ class NexusCatalogTests(unittest.TestCase):
                 )
         self.assertEqual(caught.exception.status, 403)
         self.assertEqual(caught.exception.code, "model_not_allowed")
+
+    def test_public_demo_has_per_visitor_nexus_quota(self):
+        env = {
+            "FLASHOPS_NEXUS_ENABLED": "1",
+            "FIREWORKS_API_KEY": "test-nexus-key",
+            "FLASHOPS_NEXUS_IP_HOURLY_CAP": "5",
+            "FLASHOPS_NEXUS_IP_DAILY_CAP": "15",
+            "FLASHOPS_NEXUS_HOURLY_CAP": "20",
+            "FLASHOPS_NEXUS_DAILY_CAP": "100",
+        }
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.dict(os.environ, env, clear=False):
+            manager = live_app.LiveManager(Path(tmp) / "q.sqlite3")
+            for _ in range(5):
+                manager._reserve_nexus("203.0.113.10")
+            with self.assertRaises(live_app.Denied) as caught:
+                manager._reserve_nexus("203.0.113.10")
+            self.assertEqual(caught.exception.status, 429)
+            self.assertEqual(caught.exception.code, "nexus_quota")
+            # Another visitor still gets the basic public demo allowance.
+            manager._reserve_nexus("203.0.113.11")

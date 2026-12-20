@@ -21,9 +21,9 @@ const strings={
     validated:"Respuesta no vacía verificada",completed:"Respuesta recibida · Consulta local completada",completedNexus:"Respuesta recibida · Consulta Nexus completada",
     failed:"El modelo local no respondió. No se llamó a la nube.",authenticated_context_unavailable:"No se pudo leer la memoria autenticada. No se envió ninguna pregunta al modelo.",
     network:"No se pudo completar la conexión. No reenviaremos tu pregunta automáticamente.",local_model_busy:"El modelo está atendiendo otra consulta. Inténtalo en un momento.",
-    rate_limit:"Límite de solicitudes alcanzado. Espera antes de volver a intentar.",local_demo_quota:"Se alcanzó el cupo de esta demo local. No se habilitó ningún proveedor de pago.",
+    rate_limit:"Límite de solicitudes alcanzado. Espera antes de volver a intentar.",local_demo_quota:"Se agotó el cupo gratuito de esta demo. Inicia sesión en Ralfi IA para continuar.",
     session_required:"La sesión expiró. Recarga la página.",capacity:"La demo está ocupada. Prueba más tarde.",prompt_length:"La pregunta es demasiado larga.",
-    model_not_allowed:"Ese modelo no está permitido.",nexus_model_unavailable:"Nexus no respondió o el modelo no está disponible para esta cuenta.",nexus_quota:"Se alcanzó el cupo de Nexus para esta demo. No se hizo la llamada.",history_limit:"La conversación es demasiado larga; inicia una nueva.",history_fields:"Historial de conversación inválido.",
+    model_not_allowed:"Ese modelo no está permitido.",nexus_model_unavailable:"Nexus no respondió o el modelo no está disponible para esta cuenta.",nexus_quota:"Se agotó el cupo gratuito de Nexus de esta demo. Inicia sesión en Ralfi IA para continuar con tu cuenta.",history_limit:"La conversación es demasiado larga; inicia una nueva.",history_fields:"Historial de conversación inválido.",
     private_context_requires_local_model:"La memoria autorizada y los archivos adjuntos solo se procesan con modelos locales. Cambia a un modelo local o desactiva la memoria.",
     copied:"Respuesta copiada.",micUnavailable:"La grabación no está disponible aquí. Usa HTTPS y un navegador actualizado.",
     micNotice:"Grabación local en tu navegador. El audio se envía a nuestro Whisper solo al detener.",listening:"Grabando… pulsa Detener cuando termines",
@@ -62,7 +62,8 @@ const strings={
     newChat:"Nueva conversación",personaEyebrow:"PERSONALIDAD ACTIVA",personaScopePublic:"PÚBLICA",personaScopeOwner:"FUNDADOR",
     personaBadgePublic:"Ralfi IA · voz directa, criterio de sistemas",personaBadgeOwner:"Ralfi IA · perfil fundador activo",
     personaDescPublic:"Voz curada: estratégica, directa, exigente con el detalle y centrada en evidencia.",
-    personaDescOwner:"Voz pública + guía privada del fundador. Los detalles privados nunca se exponen."
+    personaDescOwner:"Voz pública + guía privada del fundador. Los detalles privados nunca se exponen.",
+    quotaLoginCta:"Iniciar sesión en Ralfi IA →"
   },
   en:{
     evidence:"Evidence",source:"Source & limitations ↗",localIdentity:"RALFI IA · VOICE, TEXT AND CONTEXT",
@@ -75,9 +76,9 @@ const strings={
     validated:"Non-empty output validated",completed:"Response received · Local request completed",completedNexus:"Response received · Nexus request completed",
     failed:"Local model did not respond. No cloud fallback was called.",authenticated_context_unavailable:"Authenticated memory could not be read. No question was sent to the model.",
     network:"The connection did not complete. Your request will not be sent again automatically.",local_model_busy:"The local model is serving another request. Try again shortly.",
-    rate_limit:"Request limit reached. Please wait before trying again.",local_demo_quota:"This local demo's quota was reached. No paid provider was enabled.",
+    rate_limit:"Request limit reached. Please wait before trying again.",local_demo_quota:"This free demo quota is exhausted. Sign in to Ralfi IA to continue.",
     session_required:"Session expired. Reload this page.",capacity:"The demo is busy. Please try later.",prompt_length:"The question is too long.",
-    model_not_allowed:"That model is not allowed.",nexus_model_unavailable:"Nexus did not respond or the model is unavailable for this account.",nexus_quota:"Nexus quota reached for this demo. The call was not made.",history_limit:"This conversation is too long; start a new one.",history_fields:"Invalid conversation history.",
+    model_not_allowed:"That model is not allowed.",nexus_model_unavailable:"Nexus did not respond or the model is unavailable for this account.",nexus_quota:"This free Nexus demo quota is exhausted. Sign in to Ralfi IA to continue with your account.",history_limit:"This conversation is too long; start a new one.",history_fields:"Invalid conversation history.",
     private_context_requires_local_model:"Authorized memory and attachments are processed only with local models. Switch to a local model or turn memory off.",
     copied:"Response copied.",micUnavailable:"Recording is unavailable here. Use HTTPS and a current browser.",
     micNotice:"Local browser recording. Audio goes to our Whisper only after you stop.",listening:"Recording… press Stop when done",
@@ -116,7 +117,8 @@ const strings={
     newChat:"New conversation",personaEyebrow:"ACTIVE PERSONALITY",personaScopePublic:"PUBLIC",personaScopeOwner:"FOUNDER",
     personaBadgePublic:"Ralfi IA · direct voice, systems judgment",personaBadgeOwner:"Ralfi IA · active founder profile",
     personaDescPublic:"Curated voice: strategic, direct, detail-demanding and evidence-centered.",
-    personaDescOwner:"Public voice + private founder guidance. Private details are never exposed."
+    personaDescOwner:"Public voice + private founder guidance. Private details are never exposed.",
+    quotaLoginCta:"Sign in to Ralfi IA →"
   }
 };
 const examples={
@@ -456,6 +458,17 @@ function completeAssistantCard(card,task){
   fillMeasurements(details.querySelector(".measurements"),result);
   details.querySelector(".trace-note").textContent=t("traceNote");
 }
+function showAssistantError(card,key){
+  card.classList.remove("pending");card.querySelector(".thinking")?.remove();
+  const body=card.querySelector(".assistant-body");
+  const rp=card.querySelector(".response-text");rp.hidden=false;rp.textContent=t(key);
+  body.querySelector(".quota-login-link")?.remove();
+  if(capabilities.surface==="judge"&&["nexus_quota","local_demo_quota"].includes(key)){
+    const cta=h("a","quota-login-link",t("quotaLoginCta"));
+    cta.href="https://ralfi.pcdoctor.ai/";cta.target="_blank";cta.rel="noopener";
+    rp.after(cta);
+  }
+}
 async function run(event){
   event.preventDefault();
   const rawPrompt=$("prompt").value.trim();
@@ -496,8 +509,7 @@ async function run(event){
       atom(task.status);status(task.status);
     }
     if(task.status!=="completed"||!task.result){
-      pending.classList.remove("pending");pending.querySelector(".thinking")?.remove();
-      const rp=pending.querySelector(".response-text");rp.hidden=false;rp.textContent=t(task.error||"failed");
+      showAssistantError(pending,task.error||"failed");
       status(task.error||"failed",true);atom("failed");return;
     }
     completeAssistantCard(pending,task);
@@ -508,8 +520,7 @@ async function run(event){
     if(autoVoice)await speakLocal(task.result.text,pending.querySelector("audio"),$("voiceNote"));
   }catch(e){
     const key=e.code&&strings[lang][e.code]?e.code:e.message==="tooLong"?"tooLong":"network";
-    pending.classList.remove("pending");pending.querySelector(".thinking")?.remove();
-    const rp=pending.querySelector(".response-text");rp.hidden=false;rp.textContent=t(key);
+    showAssistantError(pending,key);
     status(key,true);atom("failed");
   }finally{clearInterval(elapsedTimer);setBusy(false);if(!recording)$("prompt").focus({preventScroll:true});}
 }

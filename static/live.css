@@ -121,6 +121,8 @@ h1 em{font-style:normal;background:linear-gradient(90deg,var(--mint),var(--cyan)
 .answer-actions{display:flex;gap:16px;margin-top:10px;flex-wrap:wrap}
 .answer-actions button{font-size:10px;color:#8ba5a5;padding:2px 0}
 .answer-actions button:hover{color:var(--mint)}
+.quota-login-link{display:inline-flex;margin-top:9px;padding:6px 11px;border:1px solid rgba(141,240,209,.32);border-radius:999px;color:#bdf4e4;background:rgba(141,240,209,.07);font-size:10px;letter-spacing:.02em}
+.quota-login-link:hover{color:#071015;background:linear-gradient(100deg,var(--mint),var(--cyan));border-color:transparent}
 .truncated{font-size:10px;color:#b3a184;margin-top:8px}
 .memory-sources{list-style:none;font-size:10px;color:#93b5ab;margin-top:9px;display:flex;flex-wrap:wrap;gap:7px}
 .memory-sources li{border:1px solid rgba(183,162,255,.22);border-radius:999px;padding:3px 9px;background:rgba(183,162,255,.06)}

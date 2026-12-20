@@ -58,7 +58,8 @@ La capa privada añade matices como:
 
 - `tests/test_ralfi_persona.py`: capa pública sin términos sensibles, carga
   privada solo para admin, fallo cerrado ante archivo inválido, inyección en el
-  system prompt y bloqueo de fuga de persona/memoria/archivos hacia Nexus.
+  system prompt, reglas de seguridad contra prompt injection y bloqueo de fuga
+  de persona/memoria/archivos hacia Nexus.
 - Sesión de jueces: `default_model=nexus-auto`, `nexus_available=true`,
   `persona.scope=public`.
 - Catálogo admin de producción: 33 modelos (30 Nexus + 3 locales),

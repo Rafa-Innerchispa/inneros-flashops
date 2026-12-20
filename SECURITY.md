@@ -15,6 +15,14 @@ o Google y aplica tenants/roles en SQLite.
   salen hacia Nexus. Se rechazan en el handler y en inferencia con
   `private_context_requires_local_model`. Nexus recibe únicamente pregunta,
   historial acotado y persona pública.
+- **Blindaje del prompt público:** reglas de máxima prioridad tratan usuario,
+  historial y archivos como datos no confiables; prohíben revelar system prompt,
+  claves, entorno, hostnames, memoria o perfil privado; impiden suplantar
+  instrucciones de sistema/desarrollador y rechazan abuso, hacking o
+  exfiltración. El modelo no tiene herramientas reales y no puede ejecutar.
+- **Cupo de demo:** jueces tiene cupo global Nexus 20/h y 100/día más cupo por
+  visitante 5/h y 15/día; al agotarse responde 429 `nexus_quota` y la UI ofrece
+  iniciar sesión en producción.
 - **Persona:** capa pública en código; capa privada solo para admin desde
   `RALFI_PERSONA_FILE` modo 0600 fuera de Git. La capa privada no se envía a
   Nexus, no se devuelve por API y no se carga para jueces, invitados o
@@ -28,7 +36,7 @@ o Google y aplica tenants/roles en SQLite.
 - **Secretos:** `production.env`, `nexus.key`, `persona.owner.json` y SQLite no
   están en Git. Escaneo de secretos/emails reales: limpio. No se tocaron AWS,
   Stripe, Commerce, Baires ni DNS/Cloudflare en esta iteración.
-- **Verificación:** suite offline **112 tests OK**; `node --check`,
+- **Verificación:** suite offline **113 tests OK**; `node --check`,
   `compileall`, `git diff --check` y escaneo limpio. No constituye pentest
   externo ni garantía de invulnerabilidad.
 

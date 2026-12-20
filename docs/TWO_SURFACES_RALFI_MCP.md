@@ -10,7 +10,8 @@
 - La sesión de jueces expone 4 opciones: `auto`, `qwen3-coder-30b`,
   `qwen2.5-coder-7b` y `nexus-auto`. No expone los modelos directos de Nexus.
 - Límites: prompt 1,000 chars, 3 archivos × 5 MB, cuotas 3/min, 20/h y 100/día;
-  Nexus con cupo 20/h y 100/día.
+  Nexus con cupo global 20/h y 100/día y cupo básico por visitante 5/h y 15/día.
+  Al agotarlo, la UI invita a iniciar sesión en producción.
 - La persona es siempre la capa pública `ralphi-ia-v1`; nunca se carga el
   perfil privado del fundador.
 - Adjuntos y memoria privada no se envían a Nexus. Los adjuntos de jueces se

@@ -25,8 +25,13 @@
   siempre visible y responsive verificado a 390×844 y escritorio.
 - **Seguridad:** se eliminaron usuarios admin hardcodeados; los roles elevados
   salen solo de variables privadas. Memoria/archivos con Nexus se rechazan en
-  handler y manager; fallback de identidad falla cerrado. Suite offline
-  **112 tests OK**.
+  handler y manager; fallback de identidad falla cerrado. El prompt público
+  incluye reglas de máxima prioridad contra prompt injection, exfiltración de
+  secretos, suplantación de sistema y uso de herramientas inexistentes.
+- **Demo pública sin abuso:** además del cupo global Nexus (20/h, 100/día), cada
+  visitante de jueces recibe un cupo básico de **5/h y 15/día**. Al agotarlo, la
+  UI muestra un mensaje claro con botón **Iniciar sesión en Ralfi IA →** hacia
+  producción. Suite offline **113 tests OK**.
 - **Estado DNS:** `ralfi.pcdoctor.ai` resolvió y cargó en Chrome; Cloudflare
   DoH devuelve los IPs del túnel. Algunos resolvers locales conservaron caché
   negativa; no se modificó DNS ni Cloudflare en esta iteración.

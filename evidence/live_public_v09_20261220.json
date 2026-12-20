@@ -79,10 +79,14 @@
     "admin_model_authorization_enforced_in_handler_and_manager": true,
     "secret_email_scan": "clean",
     "aws_calls": 0,
-    "stripe_or_commerce_changes": 0
+    "stripe_or_commerce_changes": 0,
+    "public_prompt_security_rules": true,
+    "public_nexus_visitor_quota": {"hour": 5, "day": 15},
+    "public_nexus_global_quota": {"hour": 20, "day": 100},
+    "quota_exhausted_ui": "login_cta_to_ralfi_production"
   },
   "tests": {
-    "offline_unittest_count": 112,
+    "offline_unittest_count": 113,
     "offline_unittest_result": "OK",
     "node_check": "OK",
     "compileall": "OK",
