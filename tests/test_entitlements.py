@@ -91,6 +91,30 @@ class EntitlementEnforcementTests(unittest.TestCase):
             provider="Google", email="owner@acme.test", username="owner@acme.test")
         self.assertEqual((restored["role"], restored["tenant_id"]), ("tenant_admin", "acme-sb"))
 
+    def test_prior_guest_login_upgrades_to_tenant_admin_after_purchase(self):
+        buyer_email = "buyer@example.test"
+        guest = self.store.resolve_login_user(
+            provider="Google", email=buyer_email, username=buyer_email)
+        self.assertEqual(guest["role"], "guest")
+        self.assertNotEqual(guest["tenant_id"], "paid-tenant")
+        self.provision(
+            owner_email=buyer_email, owner_name="Buyer",
+            tenant_id="paid-tenant", plan_id="second_brain_personal",
+        )
+        upgraded = self.store.resolve_login_user(
+            provider="Google", email=buyer_email, username=buyer_email)
+        self.assertEqual((upgraded["role"], upgraded["tenant_id"]),
+                         ("tenant_admin", "paid-tenant"))
+        self.assertTrue(upgraded["entitlements"]["status"] == "active")
+
+        self.store.provision_second_brain_tenant(
+            name="Suspended Buyer", owner_email=buyer_email,
+            tenant_id="paid-tenant", plan_id="second_brain_personal",
+            external_ref="commerce:sub_suspended", status="suspended",
+        )
+        self.assertEqual(
+            self.store.get_entitlements("paid-tenant")["status"], "suspended")
+
     def test_paid_local_monthly_limit_is_persistent_and_live_suspension_blocks_cached_session(self):
         self.provision(local_monthly_limit=1)
         owner = self.store.resolve_login_user(

@@ -1,0 +1,10 @@
+[Unit]
+Description=Periodic Hub to Ralfi IA tenant sync
+
+[Timer]
+OnCalendar=*-*-* *:07/10:00 UTC
+RandomizedDelaySec=45
+Persistent=true
+
+[Install]
+WantedBy=timers.target

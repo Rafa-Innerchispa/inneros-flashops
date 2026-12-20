@@ -39,8 +39,9 @@ Nexus. Las reglas existentes de `private_context_requires_local_model` se conser
 
 ## Pendiente para vender acceso Second Brain
 
-1. Puente real desde entitlements/suscripciones de Commerce hacia esta fábrica de
-   tenants (sin activar pagos nuevos hasta revisar).
+1. ~~Puente real desde entitlements/suscripciones de Commerce hacia esta fábrica de
+   tenants~~ — implementado el 20 dic 2026: Commerce→Hub solo procesa pagos
+   `live/succeeded` y Hub→Ralfi sincroniza por worker; pagos siguen desactivados.
 2. Onboarding e invitación de usuarios; identidad Google/InnerOS ligada al tenant.
 3. Conector Notion por tenant con OAuth/token cifrado propio; nunca usar el token
    global de InnerChispa para clientes.

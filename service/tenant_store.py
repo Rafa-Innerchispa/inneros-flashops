@@ -269,8 +269,14 @@ class TenantStore:
             row = conn.execute(
                 """SELECT tenant_id, username, email, subject, display_name, role, status, created_at, updated_at
                    FROM users WHERE lower(email)=? OR lower(username)=?
-                   ORDER BY CASE WHEN lower(email)=? THEN 0 ELSE 1 END LIMIT 1""",
-                (ident, ident, ident),
+                   ORDER BY CASE
+                     WHEN lower(email)=? AND status='approved'
+                          AND role IN ('tenant_admin','employee','installer') THEN 0
+                     WHEN lower(email)=? AND status='approved' THEN 1
+                     WHEN lower(email)=? THEN 2
+                     ELSE 3
+                   END, created_at LIMIT 1""",
+                (ident, ident, ident, ident, ident),
             ).fetchone()
         return dict(row) if row else None
 
@@ -407,6 +413,7 @@ class TenantStore:
         storage_mb: int | None = None,
         features: dict[str, Any] | None = None,
         external_ref: str = "",
+        status: str = "active",
     ) -> dict[str, Any]:
         """Idempotently provision an isolated Second Brain tenant and its first owner."""
         name = (name or "").strip()[:120]
@@ -429,7 +436,7 @@ class TenantStore:
             role="tenant_admin", status="approved",
         )
         entitlements = self.set_tenant_entitlements(
-            tid, plan_id=plan_id, status="active",
+            tid, plan_id=plan_id, status=status,
             nexus_monthly_limit=nexus_monthly_limit,
             local_monthly_limit=local_monthly_limit,
             storage_mb=storage_mb, features=features, external_ref=ref,

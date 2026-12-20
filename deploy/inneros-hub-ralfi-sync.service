@@ -1,0 +1,16 @@
+[Unit]
+Description=Sync paid Hub tenants into Ralfi IA production
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+WorkingDirectory=%h/.local/share/inneros-ralfi-production/current
+Environment=PYTHONPATH=%h/.local/share/inneros-ralfi-production/current
+EnvironmentFile=%h/.local/state/inneros-ralfi-production/hub-ralfi-sync.env
+ExecStart=/usr/bin/python3 scripts/hub_ralfi_sync.py
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectHome=read-only
+ReadWritePaths=%h/.local/state/inneros-ralfi-production

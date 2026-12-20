@@ -43,8 +43,6 @@ del propietario global. La suite completa queda en 126 pruebas OK.
 
 ## Siguiente integración
 
-El hub multi-producto de Vultr sigue siendo la fuente de compra y el adaptador
-de eventos Commerce está probado. Falta conectar el webhook real de Commerce al
-hub y sincronizar el entitlement de Ralfi IA desde ese hub. Hasta entonces, las
-altas de tenants Ralfi se hacen con `POST /api/admin/tenants` y los cambios de
-ciclo de vida con la misma fábrica/registro local.
+El hub multi-producto de Vultr es la fuente de compra. Commerce→Hub ya usa un
+bridge firmado solo para pagos `live/succeeded`, y Hub→Ralfi tiene el worker
+`scripts/hub_ralfi_sync.py`. Ver [HUB_RALFI_SYNC.md](HUB_RALFI_SYNC.md).
