@@ -313,12 +313,16 @@ docs/                architecture, timeline/provenance, economics, rubric map,
 
 ## Documentation
 
+- [Judge quickstart (~10 minutes)](docs/JUDGE_QUICKSTART.md)
 - [Architecture](docs/ARCHITECTURE.md)
 - [Technologies](docs/TECHNOLOGIES.md)
 - [Measured evidence](docs/MEASURED_EVIDENCE.md)
 - [Timeline and provenance](docs/TIMELINE_PROVENANCE.md)
 - [Nexus economics](docs/ECONOMICS_NEXUS.md)
 - [Nexus model catalog snapshot (30 entries)](docs/NEXUS_MODEL_CATALOG.md)
+- [Model routing policy](docs/MODEL_ROUTING_POLICY.md)
+- [Business case](docs/BUSINESS_CASE.md)
+- [Market readiness and pilot plan](docs/MARKET_READINESS.md)
 - [Judge rubric alignment](docs/EVALUATION_MATRIX.md)
 - [Four-minute demo script](docs/DEMO_SCRIPT.md)
 - [Submission form texts](docs/SUBMISSION_FORM_TEXT.md)

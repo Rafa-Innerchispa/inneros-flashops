@@ -6,6 +6,12 @@ video ≤5 min (aim 4); per-builder Nexus Account ID + usage note; two Nexus
 screenshots with Account ID visible and keys/email/billing hidden; social
 profiles; “I'm ready to submit”.
 
+Official rules updated deadline: **Monday 21 Dec 2026 04:59 UTC** (Sunday 20
+Dec 23:59 Ecuador / 8:59 PM PST). AI-generated voiceovers make the submission
+ineligible. Token count, spend and estimated savings earn no judging points;
+they are private proof of Nexus use. Every claim must separate measured
+results from estimates.
+
 ## Project name
 
 **InnerOS FlashOps**
@@ -79,3 +85,15 @@ or video. Target 4:00, hard stop 5:00.
   `https://github.com/Rafa-Innerchispa/inneros-flashops` (verify before submit).
 - Public release requires Rafael's explicit approval.
 - Hackathon submission has **not** been sent by the agent.
+
+## Model-option compliance note (open-weight-only registration)
+
+The registration declared **Nexus Auto — Open weights only**. The submission
+must therefore describe FlashOps as using Fireworks-hosted open models via
+Nexus Auto and owned local models. Do not claim the account-wide closed GPT
+estimates as FlashOps usage: they are separate-tool/account-wide list-price
+estimates and earn no points. Before submitting, review the private Analytics
+screenshot and be ready to explain any unrelated closed-model entries; if the
+dashboard allows changing model category and the owner decides that is more
+accurate, do that explicitly in the dashboard before the team confirms. Do not
+connect OpenAI/Anthropic Provider Keys for the open-only submission.

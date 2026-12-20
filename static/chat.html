@@ -83,7 +83,7 @@
 <header class="topbar">
   <div class="brand">
     <div class="mark"></div>
-    <div><h1>InnerOS FlashOps</h1><small>Chat Ops · queue local como líder</small></div>
+    <div><h1>InnerOS FlashOps</h1><small>Chat Ops · queue local líder · Fireworks Nexus Auto como carril cloud</small></div>
   </div>
   <nav>
     <a class="active" href="/chat">Chat</a>
@@ -123,10 +123,10 @@
           <span class="dot"></span><span><b>Local primero</b><small>Solo Qwen local. Nunca llama a Nexus.</small></span>
         </button>
         <button class="mode" data-mode="auto" type="button">
-          <span class="dot"></span><span><b>Auto · local → Nexus</b><small>Local primero; Nexus solo si falla y está autorizado + con presupuesto.</small></span>
+          <span class="dot"></span><span><b>Auto · local → Nexus</b><small>Local primero; Nexus Auto (Fireworks open) solo si falla y está autorizado + con presupuesto.</small></span>
         </button>
         <button class="mode" data-mode="nexus" type="button">
-          <span class="dot"></span><span><b>Nexus explícito</b><small>Pide Nexus Auto directamente. Sigue exigiendo puerta de dueño y presupuesto.</small></span>
+          <span class="dot"></span><span><b>Nexus explícito</b><small>Pide Nexus Auto (Fireworks-hosted open) directamente. Sigue exigiendo puerta de dueño y presupuesto.</small></span>
         </button>
       </div>
       <div class="footnote" id="modeHint">Modo actual: solo inferencia local en tus servidores.</div>
@@ -238,8 +238,8 @@ function setMode(mode){
   document.querySelectorAll(".mode").forEach(b => b.classList.toggle("active", b.dataset.mode === mode));
   const hints = {
     local: "Modo actual: solo inferencia local en tus servidores. Nexus no se llama.",
-    auto: "Modo actual: local primero. Nexus solo si el local falla, el dueño autorizó, hay key y presupuesto.",
-    nexus: "Modo actual: Nexus Auto directo. Si falta autorización/key/presupuesto, falla cerrado y no llama a la nube."
+    auto: "Modo actual: local primero. Nexus Auto (Fireworks open) solo si el local falla, el dueño autorizó, hay key y presupuesto.",
+    nexus: "Modo actual: Nexus Auto directo (Fireworks-hosted open). Si falta autorización/key/presupuesto, falla cerrado y no llama a la nube."
   };
   $("modeHint").textContent = hints[mode];
 }

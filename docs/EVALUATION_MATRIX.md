@@ -4,6 +4,14 @@ Official Startup weights from the Fireworks Ultra-fast Buildathon rubric page:
 Business value **30%**, Market readiness **25%**, Technical execution **20%**,
 Presentation and demonstration **20%**, Documentation **5%**.
 
+Official rules reviewed 20 Dec 2026 also require: a new project built during
+the event, meaningful Nexus use, a public GitHub repo for judges, a human-spoken
+demo video (AI voiceovers disqualify), private Nexus Account ID + Usage/Savings
+screenshots, and honest separation of measured results from estimates. Token
+count, spend and estimated savings earn **no judging points** — they are proof
+of Nexus use, not the score. Deadline shown in the official rules:
+**Mon 21 Dec 2026 04:59 UTC** (Sun 20 Dec 23:59 Ecuador).
+
 ## Business value — 30%
 
 **Problem:** on-call automation and agent fleets often either act on a single
@@ -27,6 +35,10 @@ reviewable hypothesis, percentage of routine tasks kept local, avoided paid
 calls, and reduction in unverified “fixed” claims. The hackathon measurements
 prove the mechanics and per-turn latency; they are not yet a customer ROI
 study.
+
+See [BUSINESS_CASE.md](BUSINESS_CASE.md) for target users, pain points, value
+drivers, an explicitly labeled illustrative ROI model, differentiation and
+distribution through InnerChispa/PC Doctor.
 
 ## Market readiness — 25%
 
@@ -56,6 +68,10 @@ two UIs; reproducible offline demo; tests.
 7. Package pricing/SLA and support boundaries. Current code is a prototype,
    not a production SLA product.
 
+See [MARKET_READINESS.md](MARKET_READINESS.md) for the readiness matrix,
+deployment topology, InnerChispa integration mapping, 30/60/90-day pilot plan,
+packaging hypothesis and security gates.
+
 ## Technical execution — 20%
 
 **Working end to end:** real host telemetry → alerts → local completion →
@@ -77,6 +93,8 @@ expired lease recovery; budget reserve/reconcile; `/ops` dashboard.
   fail-closed Nexus mode.
 - Explicit separation of real runs vs deterministic offline adapter.
 - 34 offline tests, including security and chat regressions.
+- Fireworks-first cloud lane with local default: see
+  [MODEL_ROUTING_POLICY.md](MODEL_ROUTING_POLICY.md).
 
 **Known limits:** single-host SQLite, at-least-once recovery, no auth on local
 UI, basic telemetry, best-effort JSON parsing, no cache accounting, no
@@ -90,10 +108,10 @@ a clear business close. Show a real input and result on screen. Do not use
 AI-generated voice or video. Required sentence: “My favorite feature about
 Fireworks Nexus is…” with a concrete build example.
 
-Recommended live path if AMD vLLM is unavailable: Intel Ollama
-`qwen2.5-coder:7b` for the local task and telemetry correlation, plus the
-historical AMD receipts for the bounded fault/remediation result. State clearly
-which host/model is live and which numbers are historical.
+Recommended live path: AMD vLLM `Qwen3-Coder-30B-A3B-Instruct-AWQ` (restored
+and verified on 20 Dec) for `/chat` local task and live telemetry correlation.
+If AMD is unavailable, Intel Ollama `qwen2.5-coder:7b` is the local fallback;
+state clearly which host/model is live and which numbers are historical.
 
 ## Documentation — 5%
 
@@ -106,3 +124,8 @@ reproducible offline demo and submission texts.
 Every claim distinguishes measured vs estimated vs adapter. Raw private
 receipts are not exposed; hashes and measured fields allow comparison with the
 private originals.
+
+## Fast judge path
+
+[JUDGE_QUICKSTART.md](JUDGE_QUICKSTART.md) gives a ~10-minute review order,
+offline commands, what to test in `/chat`, code locations and honesty notes.

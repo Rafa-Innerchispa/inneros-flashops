@@ -5,6 +5,10 @@ payments**, and **unattributable account-wide usage**. It is deliberately
 conservative: an estimate is not cash saved, and shared-account usage is not
 FlashOps usage.
 
+Official rules state that token count, spend and estimated savings earn **no
+judging points**; they are private proof of Nexus use and must be honest. This
+page supports that proof, not the Startup score itself.
+
 ## 1. Billing entities are different
 
 | Entity | What it is | Evidence observed on 19 Dec 2026 | What it pays for |
