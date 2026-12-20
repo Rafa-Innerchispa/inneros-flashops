@@ -4,7 +4,7 @@
   "judge": {
     "url": "https://flashops.pcdoctor.ai/",
     "surface": "judge",
-    "release_dir": "releases/v12",
+    "release_dir": "releases/v13",
     "rollback_dir": "releases/v09",
     "service_active": true,
     "health": {"ok": true, "nexus_available": true},
@@ -37,7 +37,7 @@
   "production": {
     "url": "https://ralfi.pcdoctor.ai/",
     "surface": "production",
-    "release_dir": "releases/v11",
+    "release_dir": "releases/v12",
     "rollback_dir": "releases/v08",
     "service_active": true,
     "health": {"ok": true, "nexus_available": true},
