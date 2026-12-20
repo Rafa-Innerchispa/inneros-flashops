@@ -36,6 +36,25 @@ results from estimates.
   FlashOps features; the live measured local turn in the new UI was
   `UI_V030_OK` at 0.15 s / 7 output tokens / 47.6 tok/s on AMD.
 
+### “What did you build on?” field actually saved in the Fireworks draft (949 / 1000)
+
+> Built during Fireworks Ultra-fast Buildathon 2026 on InnerChispa's pre-existing
+> InnerOS infrastructure (agent coordination, MCP tooling, AMD/Intel local
+> inference, GitHub workflows).
+>
+> New during the event: live host telemetry, bounded reversible fault injection,
+> measured incident correlation, server-enforced human approval, verified
+> remediation receipts, SQLite task queue with exclusive leases and recovery,
+> Fireworks budget guard, and the animated /chat task console with voice
+> dictation/output, local thread view, OIDC/Google session gate and gated Nexus
+> key-file support. Live AMD local UI smoke: UI_V030_OK in 0.15 s, 7 tokens,
+> 47.6 tok/s; 44 offline tests.
+>
+> Cloud reasoning used Nexus Auto with Fireworks-hosted open models (DeepSeek,
+> Kimi, GLM) via Cursor, Codex CLI and OpenCode. Local: Qwen3-Coder-30B via vLLM
+> on AMD; Ollama on Intel. Nexus Pro is paid; local runs on owned hardware.
+> FlashOps does not use closed OpenAI/Anthropic models.
+
 ## Nexus Account ID
 
 `<OWNER_ACCOUNT_ID — enter in the private form only; do not put in public repo>`
@@ -90,7 +109,8 @@ or video. Target 4:00, hard stop 5:00.
   returned HTTP 200; CI for commits through the animated chat UI is green.
 - Fireworks project form was filled in the browser: name, 178-character
   description, public repo, technologies/prior-work explanation, private Nexus
-  Account ID, usage note, Usage and Savings screenshots, and social profiles.
+  Account ID, usage note, Usage and Savings screenshots, social profiles, and
+  the latest animated `/chat` screenshot as optional project screenshot.
 - The submission is still a **draft in review**. “Demo video” is missing and
   the final confirmation is unchecked. The agent has **not** clicked Submit.
 - Rafael must review every field and record the human-voice demo video before
