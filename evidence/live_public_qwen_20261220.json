@@ -1,0 +1,31 @@
+{
+  "date_utc": "2026-12-20",
+  "evidence_type": "public_browser_to_local_qwen_live_request",
+  "url": "https://flashops.pcdoctor.ai/",
+  "input_type": "synthetic operational question; not a real injected incident or a host telemetry reading",
+  "prompt": "Recibí una alerta de CPU alta en un servidor. Ayúdame a entender las posibles causas y dame 3 pasos de revisión. No ejecutes cambios.",
+  "status": "completed",
+  "model": "Qwen3-Coder-30B local via vLLM",
+  "tokens_out": 128,
+  "inference_seconds_displayed": "1.95",
+  "completion_event_ms": 1946,
+  "tokens_per_second": 65.8,
+  "browser_elapsed_displayed": "2.2 s",
+  "provider_calls_cloud": 0,
+  "local_provider_api_spend_usd": 0,
+  "events": [
+    {"stage": "accepted", "at_ms": 0},
+    {"stage": "inference", "at_ms": 0},
+    {"stage": "validated", "at_ms": 1946},
+    {"stage": "completed", "at_ms": 1946}
+  ],
+  "response_summary": "Explained possible causes of high CPU and proposed three review steps. Did not run commands or inspect production.",
+  "animation_observed": ["accepted", "completed"],
+  "browser_console_errors_observed": [],
+  "limitations": [
+    "One smoke measurement, not an SLA.",
+    "Local provider spend excludes power, hardware and operations.",
+    "No private InnerOS tools, customer memory or paid fallback.",
+    "Microphone and audible speech were not exercised."
+  ]
+}
