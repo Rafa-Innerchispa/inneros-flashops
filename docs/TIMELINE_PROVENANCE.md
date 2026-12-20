@@ -114,5 +114,6 @@ and are **not** part of this standalone public export.
   hostname and the original `.bat` scripts with a personal email/Windows path
   were intentionally excluded.
 - Publication target `Rafa-Innerchispa/inneros-flashops` is **public** with
-  Rafael's explicit approval. The hackathon submission remains a draft and
-  requires Rafael's review plus his human-voice demo video before final send.
+  Rafael's explicit approval. Rafael recorded the human-voice demo and
+  submitted the project on 20 Dec 2026 at 20:47:23 UTC; Fireworks submission
+  ID `420c7383-14d1-476d-810b-a71dac6e99e8` is submitted and locked.

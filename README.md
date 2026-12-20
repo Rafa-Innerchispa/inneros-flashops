@@ -4,6 +4,9 @@
 
 Fireworks Ultra-fast Buildathon 2026 · Startup track · InnerChispa LLC
 
+**Fireworks submission:** submitted and locked by the owner on 20 Dec 2026 at
+20:47:23 UTC · Submission ID `420c7383-14d1-476d-810b-a71dac6e99e8`.
+
 **[Talk to Ralfi IA live — jueces](https://flashops.pcdoctor.ai/)** ·
 **[Ralfi IA producción](https://ralfi.pcdoctor.ai/)**
 

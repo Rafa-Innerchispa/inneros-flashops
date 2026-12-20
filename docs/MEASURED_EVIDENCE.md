@@ -275,6 +275,9 @@ and are not rewritten.
 - **Honest limits:** tenant entitlements are not yet bridged to Commerce
   subscriptions; per-tenant Notion OAuth, invitation UI and monthly quota
   enforcement remain pending. Cloudflare/public endpoints reduce abuse but do
-  not make an anonymous demo invulnerable. The hackathon demo video and final
-  confirmation remain owner actions; this repository update does not mark the
-  Fireworks submission ready or submit it.
+  not make an anonymous demo invulnerable.
+- **Submission confirmation:** Rafael recorded the human-voice demo and
+  confirmed final submission. Fireworks shows **Project submitted** on
+  20 Dec 2026 at 20:47:23 UTC, submission ID
+  `420c7383-14d1-476d-810b-a71dac6e99e8`, entry locked and **Watch demo**
+  available on the project card.

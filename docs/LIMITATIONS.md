@@ -89,8 +89,9 @@ customer pilot. It is not a production service.
 - The two Nexus screenshots, Account ID, social profiles and final human demo
   video are owner actions and were not fabricated or auto-submitted.
 - The public GitHub repository was explicitly approved and published by the
-  owner. The hackathon submission form remains a draft and has not been sent;
-  Rafael must review it and record the human demo video before submission.
+  owner. Rafael recorded the human-voice demo and submitted the project on
+  20 Dec 2026 at 20:47:23 UTC; Fireworks submission ID
+  `420c7383-14d1-476d-810b-a71dac6e99e8` is submitted and locked.
 - Voice input relies on the browser Speech Recognition API and needs HTTPS or
   localhost plus microphone permission; voice output relies on
   `speechSynthesis`. A browser without those APIs falls back to text.

@@ -244,8 +244,9 @@ environment file and are not present in Git, Notion or browser responses.
 - The live endpoint depends on Intel and AMD. The Vultr read-only deployment
   remains intact for rollback, but **automatic Vultr/Nexus conversational
   failover is not implemented**. Vultr is a cloud server; Bolt is an editor.
-- The Fireworks buildathon form remains a draft. It has not been marked ready
-  or submitted; Rafael must review and record the human video.
+- The Fireworks buildathon project was recorded and submitted by Rafael on
+  20 Dec 2026 at 20:47:23 UTC; submission ID
+  `420c7383-14d1-476d-810b-a71dac6e99e8` is submitted and locked.
 
 ## Tests and reproducibility
 
@@ -265,6 +266,7 @@ preference/fallback, bad audio rejection, surface-client and scope checks,
 non-owner private-memory exclusion, owner private-memory access and local
 text/DOCX/PDF extraction.
 
-The project submission remains unsent. The public URL and v0.6 evidence are
-ready for owner review, not a reason to claim cloud failover or full product
-migration are complete.
+The project submission was sent by the owner on 20 Dec 2026 at 20:47:23 UTC
+(Fireworks ID `420c7383-14d1-476d-810b-a71dac6e99e8`, submitted and locked).
+The public URL and evidence do not imply automatic cloud failover or full
+product migration.

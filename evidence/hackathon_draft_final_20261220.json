@@ -1,6 +1,8 @@
 {
   "date_utc": "2026-12-20",
-  "submission_state": "draft_updated_not_ready_not_submitted",
+  "submission_state": "submitted_locked",
+  "submitted_at_utc": "2026-12-20T20:47:23Z",
+  "submission_id": "420c7383-14d1-476d-810b-a71dac6e99e8",
   "fireworks_last_autosave_utc": "2026-12-20T20:10:29Z",
   "project": {
     "name": "InnerOS FlashOps",
@@ -26,11 +28,11 @@
     "public_github_link": "Complete",
     "live_project_link": "Complete",
     "team_track_agent_model": "Complete",
-    "project_demo": "Missing - owner must record human-voice video",
+    "project_demo": "Complete - submitted entry exposes Watch demo",
     "nexus_proof": "Complete",
     "social_profiles": "Complete",
-    "final_confirmation": "Missing - not selected",
-    "submit_button": "disabled"
+    "final_confirmation": "Confirmed by owner; entry submitted and locked",
+    "submit_button": "not applicable - read-only submitted entry"
   },
   "deployment": {
     "judge": {
@@ -70,6 +72,6 @@
     "secrets_in_repo": false,
     "production_screenshot_uploaded": false,
     "private_account_id_in_repo": false,
-    "final_submit_clicked": false
+    "final_submit_clicked_by_owner": true
   }
 }
