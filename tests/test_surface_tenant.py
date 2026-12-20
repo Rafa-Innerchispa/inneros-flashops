@@ -108,23 +108,44 @@ class TenantStoreTests(unittest.TestCase):
         self.assertNotIn(".png", live_app.JUDGE_FILE_EXTENSIONS)
         self.assertNotIn(".mp4", live_app.JUDGE_FILE_EXTENSIONS)
 
-    def test_mcp_requires_innerauth_provider(self):
+    def test_mcp_admin_uses_server_owner_token(self):
         env = {
             "RALFI_ADMIN_EMAILS": "admin@example.test",
             "RALFI_ADMIN_USERNAMES": "admin",
             "RALFI_ADMIN_TENANT": "innerchispa",
             "FLASHOPS_MCP_ENABLED": "1",
         }
-        with tempfile.TemporaryDirectory() as tmp, mock.patch.dict(os.environ, env, clear=False):
-            store = TenantStore(Path(tmp) / "t.db")
-            google_admin = store.resolve_login_user(
-                provider="Google", email="admin@example.test", username="admin@example.test"
-            )
-            inner_admin = store.resolve_login_user(
-                provider="InnerOS", email="admin@example.test", username="admin"
-            )
-        self.assertFalse(google_admin["mcp_allowed"])
-        self.assertTrue(inner_admin["mcp_allowed"])
+        with tempfile.TemporaryDirectory() as tmp:
+            token_file = Path(tmp) / "mcp_owner.key"
+            token_file.write_text("server-owner-token", encoding="utf-8")
+            env["RALFI_MCP_OWNER_TOKEN_FILE"] = str(token_file)
+            with mock.patch.dict(os.environ, env, clear=False):
+                store = TenantStore(Path(tmp) / "t.db")
+                google_admin = store.resolve_login_user(
+                    provider="Google", email="admin@example.test", username="admin@example.test"
+                )
+                inner_admin = store.resolve_login_user(
+                    provider="InnerOS", email="admin@example.test", username="admin"
+                )
+                self.assertTrue(google_admin["mcp_allowed"])
+                self.assertTrue(inner_admin["mcp_allowed"])
+                self.assertEqual(
+                    live_app._mcp_token_for({"user": google_admin, "token": "google-token"}),
+                    "server-owner-token",
+                )
+                self.assertIsNone(
+                    live_app._mcp_token_for({
+                        "user": {"is_admin": False, "provider": "Google"},
+                        "token": "google-token",
+                    })
+                )
+                self.assertEqual(
+                    live_app._mcp_token_for({
+                        "user": {"is_admin": False, "provider": "InnerOS"},
+                        "token": "inneros-user-token",
+                    }),
+                    "inneros-user-token",
+                )
 
 
 class ProductionIdentityTests(unittest.TestCase):

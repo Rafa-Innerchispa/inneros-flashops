@@ -290,9 +290,9 @@ class TenantStore:
                 "tenant_id": tenant_id,
                 "is_admin": True,
                 "memory_allowed": True,
-                # MCP router uses InnerAuth OAuth passthrough; Google access
-                # tokens are not accepted by that gateway.
-                "mcp_allowed": provider == "InnerOS" and _truthy("FLASHOPS_MCP_ENABLED"),
+                # Admin MCP calls use an operator-provisioned server-side
+                # InnerAuth owner token, never the browser's Google token.
+                "mcp_allowed": _truthy("FLASHOPS_MCP_ENABLED"),
             }
 
         existing = self.find_user(email) or self.find_user(username)

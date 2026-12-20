@@ -16,15 +16,27 @@ _TOOL_RE = re.compile(
     r"<tool_call>\s*(\{.*?\})\s*</tool_call>",
     re.DOTALL,
 )
+_TOOL_FENCE_RE = re.compile(r"```(?:json)?\s*(\{.*?\})\s*```", re.DOTALL | re.IGNORECASE)
 
 
 def _parse_tool_call(text: str) -> tuple[str, dict[str, Any]] | None:
     match = _TOOL_RE.search(text)
-    if not match:
+    payload_text = match.group(1) if match else None
+    if payload_text is None:
+        fence = _TOOL_FENCE_RE.search(text or "")
+        if fence:
+            payload_text = fence.group(1)
+    if payload_text is None:
+        stripped = (text or "").strip()
+        if stripped.startswith("{") and stripped.endswith("}"):
+            payload_text = stripped
+    if payload_text is None:
         return None
     try:
-        payload = json.loads(match.group(1))
+        payload = json.loads(payload_text)
     except json.JSONDecodeError:
+        return None
+    if not isinstance(payload, dict):
         return None
     name = str(payload.get("name") or "").strip()
     if not name:
@@ -90,7 +102,9 @@ def run_turn(
         "\n\nYou may call InnerOS MCP tools when the user needs real data or actions. "
         "To call a tool, respond with ONLY one block:\n"
         '<tool_call>{"name":"TOOL_NAME","arguments":{}}</tool_call>\n'
-        "After tool results arrive, answer the user in plain language.\n"
+        "Call one tool at a time. Never repeat the same tool with identical arguments. "
+        "After a tool result arrives, either call the next required tool or answer the user "
+        "in plain language using the real result.\n"
         "Available tools:\n"
         + catalog
     )
@@ -102,13 +116,17 @@ def run_turn(
         user_block = f"{user_block}\n\n[files]\n{file_context[:12000]}"
 
     last_result: dict[str, Any] = {}
+    seen_calls: set[str] = set()
+    repeated_call = False
     for step in range(max_steps):
-        augmented_prompt = user_block if step == 0 else user_block + system_extra
+        augmented_prompt = user_block + system_extra
         if step > 0 and tool_log:
             augmented_prompt = (
                 user_block
                 + "\n\n[tool_results]\n"
                 + json.dumps(tool_log[-3:], ensure_ascii=False)[:8000]
+                + "\nThe tool results above are real. Do not repeat an identical tool call. "
+                  "If no different tool is needed, answer the user now.\n"
                 + system_extra
             )
         last_result = infer(
@@ -119,6 +137,7 @@ def run_turn(
             history=working_history,
             file_context="",
             persona_context=persona_context,
+            allow_mcp=True,
         )
         text = str(last_result.get("text") or "")
         parsed = _parse_tool_call(text)
@@ -127,6 +146,11 @@ def run_turn(
             last_result["mcp_tools_available"] = len(tools)
             return last_result
         name, arguments = parsed
+        call_key = json.dumps({"name": name, "arguments": arguments}, sort_keys=True, ensure_ascii=False)
+        if call_key in seen_calls:
+            repeated_call = True
+            break
+        seen_calls.add(call_key)
         try:
             out = mcp_jsonrpc.call_tool(mcp_token, name, arguments)
             tool_log.append({"name": name, "arguments": arguments, "result": str(out)[:4000]})
@@ -140,9 +164,18 @@ def run_turn(
             }
         )
 
-    last_result["text"] = (
-        (last_result.get("text") or "")
-        + "\n\n(Límite de pasos MCP alcanzado; revisa los resultados parciales.)"
-    )
+    last_ok = next((item for item in reversed(tool_log) if "result" in item), None)
+    if last_ok:
+        last_result["text"] = (
+            "Resultado real de la herramienta `" + str(last_ok.get("name") or "MCP") + "`:\n"
+            + str(last_ok.get("result") or "")[:2500]
+            + "\n\n(Resumen automático: el modelo local no completó la redacción.)"
+        )
+    else:
+        last_result["text"] = (
+            (last_result.get("text") or "")
+            + "\n\n(Límite de pasos MCP alcanzado; revisa los resultados parciales.)"
+        )
     last_result["mcp_tool_calls"] = tool_log
+    last_result["mcp_repeated_call"] = repeated_call
     return last_result

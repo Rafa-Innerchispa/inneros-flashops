@@ -1,0 +1,56 @@
+{
+  "date_utc": "2026-12-20",
+  "surface": "production",
+  "brightdata": {
+    "account": "rafagye@gmail.com",
+    "token_location": "owner_vault:brightdata/api_token",
+    "token_returned_to_browser": false,
+    "provider_patch": "inneros_core_runtime/brightdata_provider.py",
+    "provider_backup": "brightdata_provider.py.bak-brightdata-mcp-20261220",
+    "provider_sha256": "1f4782d1ad8cdf9bfd2aa2fa5c2254f47edebe0c88e408932069c32ad3ed3008",
+    "mcp_reachable": true,
+    "mcp_tools": 34,
+    "rest_balance_http_status": 403,
+    "real_google_search": {
+      "query": "OpenAI",
+      "ok": true,
+      "organic_results": 5
+    },
+    "dry_run_web_fetch": true
+  },
+  "notion": {
+    "mcp_search_real": true,
+    "sample_query": "InnerChispa",
+    "sample_pages_returned": 2,
+    "body_read_verified": false,
+    "arbitrary_page_write_verified": false
+  },
+  "mcp_gateway": {
+    "service": "inneros-ralfi-owner-mcp-gateway.service",
+    "listen": "127.0.0.1:8253",
+    "profile": "ralfi_owner",
+    "backend": "http://127.0.0.1:8102/mcp",
+    "whitelist_tools": 27,
+    "oauth_passthrough": true,
+    "owner_token_server_side_only": true,
+    "production_router_url": "http://127.0.0.1:8253/mcp",
+    "existing_public_gateway_8250_untouched": true
+  },
+  "orchestrator_test": {
+    "catalog_contains_brightdata": true,
+    "catalog_contains_notion": true,
+    "fake_model_tool_call": "brightdata_status",
+    "tool_result_received": true
+  },
+  "aws": {
+    "new_inferences": 0,
+    "console_window_ready_for_owner_login": true,
+    "account_id_prefilled": "202111353246",
+    "credits_verified": false
+  },
+  "security": {
+    "secrets_in_git": false,
+    "secret_values_printed": false,
+    "stripe_commerce_aws_changed": false
+  }
+}

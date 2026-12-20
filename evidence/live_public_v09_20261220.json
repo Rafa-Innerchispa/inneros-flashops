@@ -4,7 +4,7 @@
   "judge": {
     "url": "https://flashops.pcdoctor.ai/",
     "surface": "judge",
-    "release_dir": "releases/v17",
+    "release_dir": "releases/v21",
     "rollback_dir": "releases/v09",
     "service_active": true,
     "health": {"ok": true, "nexus_available": true},
@@ -37,7 +37,7 @@
   "production": {
     "url": "https://ralfi.pcdoctor.ai/",
     "surface": "production",
-    "release_dir": "releases/v16",
+    "release_dir": "releases/v20",
     "rollback_dir": "releases/v08",
     "service_active": true,
     "health": {"ok": true, "nexus_available": true},
@@ -96,7 +96,7 @@
     ,"nexus_attachments_ui_auto_local": true
   },
   "tests": {
-    "offline_unittest_count": 116,
+    "offline_unittest_count": 119,
     "offline_unittest_result": "OK",
     "node_check": "OK",
     "compileall": "OK",
@@ -135,9 +135,13 @@
     "flag_enabled": true,
     "router_url": "http://127.0.0.1:8250/mcp",
     "profile": "chatgpt_compact",
-    "google_admin_allowed": false,
+    "google_admin_allowed": true,
     "innerauth_admin_allowed": true,
-    "google_token_accepted_by_router": false
+    "google_token_accepted_by_router": false,
+    "server_owner_token_file": "external_mode_0600",
+    "ui_tool_call_verified": true,
+    "contifico_accounting_read_verified": {"documents_pcdoctor": 6115, "tool": "capability_invoke contifico.accounting.status.v1"},
+    "video_job_created": {"job_id": "239b438b8ec845bcb90b05a48dff85f9", "status": "rendering_local_studio"}
   },
   "git": {
     "main_merged": true,

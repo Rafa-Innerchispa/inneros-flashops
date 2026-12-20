@@ -63,7 +63,34 @@ Cloudflare tiene una excepción acotada para `POST /api/live/*` en `ralfi.pcdoct
 ## MCP InnerOS
 
 - `FLASHOPS_MCP_ENABLED=1` en producción.
-- El router MCP está en `127.0.0.1:8250/mcp`, perfil acotado `chatgpt_compact`, `oauth_passthrough`.
-- Solo una sesión **InnerAuth** con permisos puede activar MCP; el token de Google no es aceptado por ese gateway.
-- En la UI, una sesión Google muestra la casilla deshabilitada con la explicación correspondiente.
-- Las acciones operativas sensibles siguen siendo opt-in explícito del usuario.
+- Producción usa el gateway acotado `127.0.0.1:8253/mcp`, perfil `ralfi_owner`,
+  `oauth_passthrough`, con backend canónico InnerOS (`127.0.0.1:8102`).
+  El gateway público de `127.0.0.1:8250` y su perfil `chatgpt_compact` se conservan intactos.
+- Para el **admin**, el servidor usa un token owner de InnerAuth guardado fuera de Git en
+  `~/.local/share/inneros-ralfi-production/mcp_owner.key` (modo 0600). El navegador nunca lo recibe.
+  Así el admin puede usar MCP aunque haya entrado con Google; el token de Google no se envía al router.
+- Empleados e invitados conservan mínimo privilegio y no reciben el token owner.
+- MCP se ejecuta solo con **modelos locales** para que los resultados de herramientas no salgan a Nexus.
+- `ralfi_owner` expone 27 herramientas acotadas: `capability_search`, `capability_describe`,
+  `capability_invoke`, `capability_execution`, coordinación y creación de tareas,
+  lectura/escritura Notion disponible en el bridge (`search_notion_pages`, `add_notion_page_comment`,
+  `notion_push_doc`, `notion_upsert_doc_metadata`, entre otras), y Bright Data
+  (`brightdata_status`, `brightdata_balance`, `brightdata_mcp_list_tools`,
+  `brightdata_search_engine`, `brightdata_scrape_as_markdown`).
+- El catálogo de capacidades incluye Contifico/contabilidad, audiovisual/studio, correo, coordinación,
+  proyecto, cloud y otras integraciones registradas.
+- Las acciones de mutación siguen siendo opt-in explícito y deben confirmarse antes de ejecutarse.
+
+## Bright Data y Notion (2026-12-20)
+
+- El token de Bright Data se actualizó en `owner_vault:brightdata/api_token`; nunca se imprime ni se
+  devuelve al navegador. La cuenta abre con `rafagye@gmail.com`.
+- El adaptador `inneros_core_runtime/brightdata_provider.py` se corrigió para aceptar MCP stateless
+  (Bright Data no devuelve `Mcp-Session-Id`), usar `country` en `search_engine`, exponer `web_fetch`
+  y reportar por separado el estado del MCP frente al endpoint REST de saldo.
+- Pruebas reales: `brightdata_status` con `account_reachable=true`, `brightdata_search_engine` real
+  con Google devolvió resultados y el bucle MCP de Ralfi IA ejecutó `brightdata_status` como herramienta.
+- El endpoint REST `/customer/balance` de Bright Data devolvió 403 para la clave MCP actual; el saldo
+  debe consultarse en el panel de Bright Data. La búsqueda y el fetch por MCP sí funcionan.
+- `search_notion_pages` devolvió páginas reales del workspace. La lectura del cuerpo de una página
+  y la escritura de páginas arbitrarias siguen siendo un frente separado a validar antes de prometerlas.
