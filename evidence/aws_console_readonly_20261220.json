@@ -1,0 +1,39 @@
+{
+  "date_utc": "2026-12-20",
+  "mode": "read_only_console_review",
+  "aws_account": "202111353246",
+  "console_identity": "inneros-msp-deployer",
+  "new_inferences": 0,
+  "resources_created": 0,
+  "credits_page": {
+    "total_available_usd": 0.0,
+    "total_used_usd": 0.0,
+    "total_estimated_remaining_usd": 0.0,
+    "active_credits": 0,
+    "no_redeemable_credits_message": true
+  },
+  "bills_page": {
+    "accessible": false,
+    "error": "You need permissions to access billing information for this account"
+  },
+  "ec2_us_east_1": {
+    "instances_list_accessible": false,
+    "observed": "Retry Troubleshoot in IAM; instance inventory could not be read"
+  },
+  "bedrock_console": {
+    "model_access_page": "retired; serverless foundation models auto-enable on first invocation subject to IAM",
+    "list_foundation_models_for_deployer_console_user": false,
+    "error": "User inneros-msp-deployer is not authorized to perform bedrock:ListFoundationModels",
+    "operator_api_profile_listed_models": 129,
+    "invoke_tested": false
+  },
+  "cloudformation_us_east_1": {
+    "active_stacks": 0
+  },
+  "conclusion": [
+    "No AWS credits were visible on the Credits page: 0 active credits and $0.00 available.",
+    "The deployer console user cannot read Bills or EC2 inventory; root or an admin role with billing/EC2 read permissions is needed for authoritative confirmation.",
+    "No active CloudFormation lab stack was visible in us-east-1.",
+    "Do not plan paid GPU/Bedrock workloads assuming AWS credits until root billing access confirms otherwise."
+  ]
+}
