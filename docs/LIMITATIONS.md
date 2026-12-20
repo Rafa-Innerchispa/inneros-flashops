@@ -5,8 +5,11 @@ customer pilot. It is not a production service.
 
 ## Deployment and security
 
-- The HTTP server has **no authentication**, no TLS and no rate limiting. It
-  binds `127.0.0.1` by default and must not be exposed publicly as-is.
+- The local demo runs without authentication by default, has no built-in TLS
+  and no rate limiting. It binds `127.0.0.1` by default. A shared deployment
+  must set `FLASHOPS_AUTH_MODE=required`, configure OIDC/Google login and an
+  allowlist, and put HTTPS in front. Until then it must not be exposed
+  publicly.
 - Fault injection is intended for an isolated Linux demo host. It creates real
   CPU load and a real disk file; caps and a free-space reserve reduce risk but
   do not make it suitable for a production or shared customer host.
@@ -85,5 +88,14 @@ customer pilot. It is not a production service.
   during this audit and is labeled as an internal note.
 - The two Nexus screenshots, Account ID, social profiles and final human demo
   video are owner actions and were not fabricated or auto-submitted.
-- This repository is prepared as private staging; public release and
-  hackathon submission require Rafael's explicit approval.
+- The public GitHub repository was explicitly approved and published by the
+  owner. The hackathon submission form remains a draft and has not been sent;
+  Rafael must review it and record the human demo video before submission.
+- Voice input relies on the browser Speech Recognition API and needs HTTPS or
+  localhost plus microphone permission; voice output relies on
+  `speechSynthesis`. A browser without those APIs falls back to text.
+- A Vultr/cloud deployment cannot use the local AMD GPU lane unless a private
+  network route is configured. Its purpose is gated Nexus fallback; it still
+  requires owner-provided OIDC registration, allowlist, TLS hostname and a
+  Nexus key mounted on that host. Those production credentials were not
+  fabricated or copied into the repository.

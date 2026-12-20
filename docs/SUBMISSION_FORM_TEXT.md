@@ -31,6 +31,10 @@ results from estimates.
 - Models used in FlashOps measurements: local Qwen3-Coder-30B-A3B-Instruct-AWQ
   (AMD vLLM), local `qwen2.5-coder:7b` (Intel Ollama live validation), Nexus
   Auto resolved DeepSeek V4.1 Flash and GLM 5.3 Flash
+- Front-end extension (20 Dec): animated `/chat` console with voice controls,
+  OIDC/Google session gate and gated Nexus key-file support. These are real
+  FlashOps features; the live measured local turn in the new UI was
+  `UI_V030_OK` at 0.15 s / 7 output tokens / 47.6 tok/s on AMD.
 
 ## Nexus Account ID
 
@@ -61,7 +65,7 @@ Flash (2.01–2.41 s) for comparison against local Qwen3-Coder-30B (2.44 s at
 64.3 tok/s). FlashOps now routes routine work local-first and gates any paid
 Nexus fallback behind owner authorization and a budget guard.”
 
-## Two required Nexus screenshots (owner must capture)
+## Two required Nexus screenshots (captured and uploaded to the form)
 
 1. **Analytics → Usage** for build week: dates, total tokens and model names
    visible; hide API keys, email addresses and billing details.
@@ -72,19 +76,25 @@ Do not reuse a screenshot that exposes a key, email or payment method.
 
 ## Social profiles
 
-Add Rafael's LinkedIn/X/Discord or mark not available in the form.
+Form filled with Rafael's LinkedIn and Discord; Twitter/X marked not available.
 
 ## Demo video
 
 Use [DEMO_SCRIPT.md](DEMO_SCRIPT.md). Human voice only; no AI-generated voice
 or video. Target 4:00, hard stop 5:00.
 
-## Submission status
+## Submission status (reviewed 20 Dec 2026 UTC)
 
-- Repository prepared as **private staging** at
-  `https://github.com/Rafa-Innerchispa/inneros-flashops` (verify before submit).
-- Public release requires Rafael's explicit approval.
-- Hackathon submission has **not** been sent by the agent.
+- Repository is **public** with Rafael's explicit approval:
+  `https://github.com/Rafa-Innerchispa/inneros-flashops`. Anonymous raw README
+  returned HTTP 200; CI for commits through the animated chat UI is green.
+- Fireworks project form was filled in the browser: name, 178-character
+  description, public repo, technologies/prior-work explanation, private Nexus
+  Account ID, usage note, Usage and Savings screenshots, and social profiles.
+- The submission is still a **draft in review**. “Demo video” is missing and
+  the final confirmation is unchecked. The agent has **not** clicked Submit.
+- Rafael must review every field and record the human-voice demo video before
+  explicitly authorizing final submission.
 
 ## Model-option compliance note (open-weight-only registration)
 

@@ -11,9 +11,10 @@
 | Fault injection | `subprocess`, `signal`, `shutil`, JSON state file | Bounded real CPU burners + disk fill with marker-verified cleanup |
 | Local inference | vLLM (AMD, Qwen3-Coder-30B-A3B-Instruct-AWQ) and Ollama (Intel, qwen2.5-coder:7b) via OpenAI-compatible `/v1/chat/completions` | Measured lane and live local task validation |
 | Cloud inference (optional) | Fireworks Nexus Auto endpoint `api.fireworks.ai/inference/v1/chat/completions` | Optional fallback/comparison lane; never enabled by default |
-| Frontend | Vanilla HTML, CSS, JavaScript | `/` incident console, `/ops` dashboard and `/chat` Chat Ops; no bundler, framework or CDN; all dynamic strings HTML-escaped |
+| Frontend | Vanilla HTML, CSS, JavaScript; Web Speech APIs | `/` incident console, `/ops` dashboard and animated `/chat` Chat Ops with dictation + speech output; no bundler, framework or CDN; all dynamic strings HTML-escaped |
+| Auth (optional) | OIDC authorization code + HMAC-SHA256 signed cookies, stdlib | Google/InnerAuth-compatible login for shared deployments; verified-email allowlist; fail-closed API gate and Origin checks |
 | Chat persistence | SQLite `chat_messages` table in the same DB as the queue | Chat is a view over real queue/router executions; modes Local, Auto and Nexus explicit |
-| Tests | `unittest` (stdlib) + `http.client`/`urllib` | 34 offline tests; no paid network calls |
+| Tests | `unittest` (stdlib) + `http.client`/`urllib` | 44 offline tests; no paid network calls |
 | CI | GitHub Actions | Matrix Python 3.10 and 3.12 running offline tests |
 | Documentation | Markdown + Mermaid | Architecture, state machines, timeline, rubric mapping |
 

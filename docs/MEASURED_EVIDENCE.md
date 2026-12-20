@@ -183,7 +183,7 @@ Run in this workspace on 2026-12-20 (UTC) and on the Intel host:
 
 ```text
 PYTHONPATH=src:. python -m unittest discover -s tests -p "test_*.py" -v
-Ran 34 tests ... OK
+Ran 44 tests ... OK
 ```
 
 Covered: queue exclusivity, input validation, lease-only completion, idempotent
@@ -196,6 +196,10 @@ failed-run approval rejection, unknown-lane rejection, body-size cap, security
 headers, Chat Ops local persistence/savings, blocked Nexus chat task, chat
 claiming its own task, chat input validation, `/chat` page serving and offline
 demo reproducibility.
+
+The 20 Dec front-end extension added ten auth/session/Origin/key-file tests and
+the live browser smoke below. Auth tests use temporary test secrets only and
+make no provider call.
 
 No test made a network call to Fireworks or any paid provider.
 
@@ -212,3 +216,26 @@ No test made a network call to Fireworks or any paid provider.
   $0.00296 per run; local Qwen mean 6.53 s / 440 tokens / $0) is reported in
   the internal Notion log but its raw per-run files were not available in this
   audit. It is therefore labeled **internal note, not reproduced**.
+
+## 7. Front-end v0.3 live smoke (20 Dec 2026 UTC)
+
+- Served `/chat` returned HTTP 200 from the AMD demo host and rendered in the
+  attached Chrome browser with the new sidebar, animated orchestration core,
+  three lane selectors, live savings/status cards, voice controls, quick
+  prompts and authenticated-session placeholder.
+- Real local Qwen3-Coder-30B turn through the new composer:
+  prompt `Responde exactamente: UI_V030_OK` → reply `UI_V030_OK`, **0.15 s**,
+  **7 output tokens**, **47.6 tok/s**, lane `local_qwen`, estimated local
+  avoided value `$0.00296`, provider spend `$0`, queue `done 3 / failed 0`.
+- “Nuevo hilo” produced the empty-thread welcome view with quick prompts and
+  “Ver historial completo” restored all six transcript rows; SQLite history was
+  not deleted.
+- Voice input/output are feature-detected in the page; the browser exposed the
+  controls without the unavailable fallback. Automated smoke did not grant a
+  microphone permission or capture audio, so live dictation remains a manual
+  browser check over HTTPS/localhost with microphone permission.
+- OAuth/session gate verified by 10 offline tests: missing config fail-closed,
+  signed state/session expiry and tamper rejection, `401` without cookie,
+  authenticated state access, cross-origin POST `403`, and Nexus key-file
+  source. The local LAN demo intentionally runs `FLASHOPS_AUTH_MODE=off`;
+  production/Vultr must use `required` and real owner-provided OIDC settings.

@@ -7,6 +7,7 @@ import os
 import time
 import urllib.error
 import urllib.request
+from pathlib import Path
 
 LOCAL_URL = os.environ.get("FLASHOPS_LOCAL_URL", "http://127.0.0.1:8000/v1/chat/completions")
 LOCAL_MODEL = os.environ.get(
@@ -16,6 +17,28 @@ NEXUS_URL = os.environ.get(
     "FLASHOPS_NEXUS_URL", "https://api.fireworks.ai/inference/v1/chat/completions"
 )
 NEXUS_MODEL = os.environ.get("FLASHOPS_NEXUS_MODEL", "auto")
+
+
+def fireworks_api_key() -> str:
+    """Read the owner-provided key from env or a root-readable secret file.
+
+    ``FIREWORKS_API_KEY_FILE`` lets a Vault/systemd deployment mount a secret
+    without putting it in command lines, logs, source or browser code.
+    """
+    key = os.environ.get("FIREWORKS_API_KEY", "").strip()
+    if key:
+        return key
+    raw_path = os.environ.get("FIREWORKS_API_KEY_FILE", "").strip()
+    if not raw_path:
+        return ""
+    try:
+        return Path(raw_path).expanduser().read_text(encoding="utf-8").strip()
+    except OSError:
+        return ""
+
+
+def nexus_key_present() -> bool:
+    return bool(fireworks_api_key())
 
 
 def _post(url: str, payload: dict, headers: dict[str, str], timeout: float) -> dict:
@@ -68,7 +91,7 @@ def lane_local(prompt: str, max_tokens: int = 400) -> dict:
 
 
 def lane_nexus(prompt: str, max_tokens: int = 400) -> dict:
-    key = os.environ.get("FIREWORKS_API_KEY", "").strip()
+    key = fireworks_api_key()
     if not key:
         return {
             "lane": "nexus_auto",

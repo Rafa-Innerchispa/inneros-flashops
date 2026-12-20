@@ -10,8 +10,10 @@ hardware. A host mutation cannot run until a human approves the current
 snapshot. A paid cloud lane cannot run unless the task, owner, key and budget
 all allow it.
 
-> **Status:** hackathon prototype and reproducible staging export. It is not an
-> internet-facing service and it is not wired to InnerOS production. See
+> **Status:** hackathon prototype and reproducible buildathon export. The local
+> demo is not wired to InnerOS production. An optional OIDC/Google gate is
+> included for shared deployments; keep `FLASHOPS_AUTH_MODE=off` only on an
+> isolated local demo. See
 > [Limitations](docs/LIMITATIONS.md) and [Security](SECURITY.md).
 
 ## What is in the build
@@ -21,9 +23,10 @@ all allow it.
 | **Incident pipeline** | Live host telemetry → alerts → local/cloud correlation → JSON hypothesis → human approval receipt → bounded remediation → before/after host verification | 15 Dec 2026 AMD receipts; 19 Dec live telemetry + local correlation on Intel; server-gate tests |
 | **Local-first ops router** | SQLite task queue → exclusive lease → local Qwen lane → validation → done/failed → stale-lease recovery | 18 Dec Challenge 03 run; 19/20 Dec live Ollama task; offline lifecycle demo |
 | **Budget guard** | Fail-closed Nexus gate: task opt-in + `FLASHOPS_NEXUS_AUTHORIZED=1` + key + daily/monthly/call limits + kill switch | Unit tests; real blocked fallback run; Fireworks support clarification |
-| **Chat Ops front-end** | `/chat`: task chat over the same SQLite queue and router; modes Local, Auto (local → Nexus) and Nexus explicit; live lane/model/latency/token/cost cards and local-vs-Nexus savings view | Live Ollama chat run; 34 offline tests |
+| **Chat Ops front-end** | `/chat`: animated glass task console over the same SQLite queue and router; modes Local, Auto (local → Nexus) and Nexus explicit; voice dictation + speech output; live lane/model/latency/token/cost cards; local-vs-Nexus savings view | Live AMD Qwen chat UI run; 44 offline tests |
+| **OAuth / shared-deploy gate** | Optional OIDC authorization-code login compatible with Google or InnerAuth endpoints; signed HttpOnly session cookie, verified-email allowlist, signed state, Origin checks, fail-closed APIs when required | Auth unit + server-gate tests |
 | **Evidence** | JSON receipts for approval and remediation; SQLite results; redacted measured evidence | `evidence/`, [Measured evidence](docs/MEASURED_EVIDENCE.md) |
-| **Demo** | `/` incident console, `/chat` task chat, `/ops` queue/budget dashboard, CLI, offline deterministic lifecycle demo | 34 offline tests; live local runs |
+| **Demo** | `/` incident console, `/chat` task chat, `/ops` queue/budget dashboard, CLI, offline deterministic lifecycle demo | 44 offline tests; live local runs |
 
 ## Architecture
 
@@ -305,7 +308,7 @@ src/flashops/        queue, budget, router, recovery, metrics, chat, ops_cli,
 service/             lanes, telemetry, bounded fault, incident/ops/chat API server
 static/              / incident console, /chat task chat, /ops dashboard
 scripts/             offline lifecycle demo, opt-in lane benchmark
-tests/               34 offline tests (unittest)
+tests/               44 offline tests (unittest)
 evidence/            redacted measured outputs
 docs/                architecture, timeline/provenance, economics, rubric map,
                      measured evidence, demo script, submission text, limits
@@ -315,6 +318,7 @@ docs/                architecture, timeline/provenance, economics, rubric map,
 
 - [Judge quickstart (~10 minutes)](docs/JUDGE_QUICKSTART.md)
 - [Architecture](docs/ARCHITECTURE.md)
+- [Front-end, voice and OAuth](docs/FRONTEND_OAUTH.md)
 - [Technologies](docs/TECHNOLOGIES.md)
 - [Measured evidence](docs/MEASURED_EVIDENCE.md)
 - [Timeline and provenance](docs/TIMELINE_PROVENANCE.md)

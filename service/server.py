@@ -15,11 +15,11 @@ import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import urlparse
+from urllib.parse import parse_qs, urlparse
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from service import chat_api, fault, lanes, ops_api, telemetry  # noqa: E402
+from service import auth, chat_api, fault, lanes, ops_api, telemetry  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 STATIC = ROOT / "static"
@@ -84,9 +84,15 @@ class FlashOpsHTTPServer(ThreadingHTTPServer):
 
 
 class Handler(BaseHTTPRequestHandler):
-    server_version = "FlashOps/0.2"
+    server_version = "FlashOps/0.3"
 
-    def _send(self, code: int, body: bytes, ctype: str) -> None:
+    def _send(
+        self,
+        code: int,
+        body: bytes,
+        ctype: str,
+        extra_headers: list[tuple[str, str]] | None = None,
+    ) -> None:
         self.send_response(code)
         self.send_header("Content-Type", ctype)
         self.send_header("Content-Length", str(len(body)))
@@ -99,14 +105,38 @@ class Handler(BaseHTTPRequestHandler):
             "default-src 'self'; style-src 'self' 'unsafe-inline'; "
             "script-src 'self' 'unsafe-inline'; connect-src 'self'; img-src 'self' data:",
         )
+        for key, value in extra_headers or []:
+            self.send_header(key, value)
         self.end_headers()
         try:
             self.wfile.write(body)
         except (BrokenPipeError, ConnectionResetError):
             pass
 
-    def _json(self, code: int, payload: object) -> None:
-        self._send(code, json.dumps(payload, default=_json_default).encode(), "application/json")
+    def _json(
+        self,
+        code: int,
+        payload: object,
+        extra_headers: list[tuple[str, str]] | None = None,
+    ) -> None:
+        self._send(
+            code,
+            json.dumps(payload, default=_json_default).encode(),
+            "application/json",
+            extra_headers,
+        )
+
+    def _redirect(self, location: str, extra_headers: list[tuple[str, str]] | None = None) -> None:
+        self._send(302, b"", "text/plain", [("Location", location), *(extra_headers or [])])
+
+    def _auth_gate(self) -> bool:
+        """Return True when the request may continue to protected APIs."""
+        if not auth.required():
+            return True
+        if not auth.current_user(self.headers):
+            self._json(401, {"error": "authentication_required", "auth": auth.status(self.headers)})
+            return False
+        return True
 
     def _read_json(self) -> dict:
         raw_len = self.headers.get("Content-Length")
@@ -136,7 +166,49 @@ class Handler(BaseHTTPRequestHandler):
         elif path in ("/chat", "/chat.html"):
             self._send(200, (STATIC / "chat.html").read_bytes(), "text/html; charset=utf-8")
         elif path == "/health":
-            self._json(200, {"ok": True, "service": "flashops", "version": "0.2.0"})
+            self._json(
+                200,
+                {
+                    "ok": True,
+                    "service": "flashops",
+                    "version": "0.3.0",
+                    "auth_mode": auth.auth_mode(),
+                },
+            )
+        elif path == "/api/auth/status":
+            self._json(200, auth.status(self.headers))
+        elif path == "/api/auth/login":
+            if not auth.required():
+                self._redirect("/chat")
+                return
+            if not auth.configured():
+                self._json(
+                    503,
+                    {"error": "oauth_not_configured", "missing": auth.missing_config()},
+                )
+                return
+            try:
+                self._redirect(auth.authorize_url())
+            except auth.AuthError as exc:
+                self._json(exc.status, {"error": exc.code})
+        elif path == "/api/auth/callback":
+            query = parse_qs(urlparse(self.path).query)
+            if query.get("error"):
+                self._redirect("/chat?auth=denied")
+                return
+            code = (query.get("code") or [""])[0]
+            state = (query.get("state") or [""])[0]
+            try:
+                user = auth.exchange_code(code, state)
+                token = auth.make_session(user["email"], user["name"], user["picture"])
+                self._redirect(
+                    "/chat?auth=ok",
+                    [("Set-Cookie", auth.session_cookie(token))],
+                )
+            except auth.AuthError as exc:
+                self._json(exc.status, {"error": exc.code})
+        elif path.startswith("/api/") and not self._auth_gate():
+            return
         elif ops_api.handle_ops_get(path, self._json):
             pass
         elif chat_api.handle_chat_get(path, self._json):
@@ -160,7 +232,7 @@ class Handler(BaseHTTPRequestHandler):
                     "lanes": {
                         "local_model": lanes.LOCAL_MODEL,
                         "nexus_model": lanes.NEXUS_MODEL,
-                        "nexus_key": bool(os.environ.get("FIREWORKS_API_KEY")),
+                        "nexus_key": lanes.nexus_key_present(),
                     },
                 }
             self._json(200, payload)
@@ -174,6 +246,14 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self) -> None:
         path = urlparse(self.path).path
+        if path == "/api/auth/logout":
+            self._json(200, {"ok": True}, [("Set-Cookie", auth.clear_cookie())])
+            return
+        if path.startswith("/api/") and not self._auth_gate():
+            return
+        if path.startswith("/api/") and auth.required() and not auth.origin_allowed(self.headers):
+            self._json(403, {"error": "cross_origin_request_blocked"})
+            return
         try:
             body = self._read_json()
         except RequestError as exc:
@@ -355,6 +435,12 @@ def serve() -> None:
     port = int(os.environ.get("FLASHOPS_PORT", "8791"))
     if host not in ("127.0.0.1", "localhost", "::1"):
         print("WARNING: FlashOps demo has no authentication; do not expose it publicly.", flush=True)
+    if auth.required() and not auth.configured():
+        print(
+            "WARNING: FLASHOPS_AUTH_MODE=required but OIDC configuration is incomplete; "
+            "protected APIs will fail closed.",
+            flush=True,
+        )
     print(f"FlashOps live demo on http://{host}:{port}", flush=True)
     print(f"receipts dir: {RECEIPTS}", flush=True)
     FlashOpsHTTPServer((host, port), Handler).serve_forever()

@@ -21,9 +21,12 @@ PYTHONPATH=src:. python -m unittest discover -s tests -p "test_*.py" -v
 python scripts/demo_task_lifecycle.py
 ```
 
-Expected: **34 tests OK**; demo prints real SQLite counters `done 2, failed 1,
+Expected: **44 tests OK**; demo prints real SQLite counters `done 2, failed 1,
 pending 0` and `nexus_calls_today: 0`, with `"simulated_inference": true` for
 the clearly labeled offline HTTP adapter.
+
+For the voice/OAuth front-end and the isolated Vultr deployment shape, see
+[FRONTEND_OAUTH.md](FRONTEND_OAUTH.md).
 
 ## Run with a real local model
 

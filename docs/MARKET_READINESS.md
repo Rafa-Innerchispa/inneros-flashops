@@ -5,12 +5,13 @@
 | Capability | Status | Evidence |
 |---|---|---|
 | Working end-to-end incident demo | Ready for controlled demo | Real AMD telemetry, local Qwen3 correlation, human approval, verified remediation receipts |
-| Local-first task router | Ready for controlled demo | SQLite queue/leases/recovery/budget guard, 34 tests, live AMD `/chat` |
-| Chat Ops front-end | Ready for controlled demo | `/chat` local Qwen3 turn 0.10–0.66 s, Nexus fail-closed, savings panel |
+| Local-first task router | Ready for controlled demo | SQLite queue/leases/recovery/budget guard, 44 tests, live AMD `/chat` |
+| Chat Ops front-end | Ready for controlled demo | Animated `/chat` with voice, local Qwen3 turn 0.10–0.15 s in the new UI, Nexus fail-closed, savings panel |
+| OIDC/Google gate for shared use | Implemented; owner config pending | Signed session/state, verified-email allowlist, API denial and cross-origin POST tests |
 | Fireworks Nexus Auto lane | Implemented; blocked on host until key/owner gate | 15 Dec direct open-model runs; 19/20 Dec fail-closed behavior; support billing clarification |
 | Offline reproducibility | Ready | `scripts/demo_task_lifecycle.py`, stdlib-only tests, CI green |
-| Public judge access | **Not yet** | Repo is private staging; must be made public only after owner approval |
-| Internet-facing service | **Not ready** | No auth/TLS/rate limiting; binds loopback by default |
+| Public judge access | **Ready** | Public repo published with owner approval: `Rafa-Innerchispa/inneros-flashops` |
+| Internet-facing service | **Staged, owner-gated** | OIDC/Google auth code + fail-closed required mode exists; public TLS route, OAuth client and Nexus key must be configured on the deployment host |
 | Multi-node / HA | **Not ready** | Single-host SQLite, at-least-once recovery |
 | Customer evidence/task store integration | **Adapter needed** | Private InnerOS Mongo/Temporal are not in public repo |
 
@@ -31,8 +32,9 @@ No public ingress is required.
 
 ### Customer pilot (recommended next)
 
-1. **Identity and access:** put FlashOps behind customer SSO/reverse proxy;
-   require operator identity on approvals; keep host loopback only.
+1. **Identity and access:** set `FLASHOPS_AUTH_MODE=required` with the owner's
+   OIDC/Google client and allowlist, terminate TLS at the reverse proxy and
+   keep the Python process loopback-only.
 2. **Supervised worker:** run `flashops-ops run-once` or HTTP run-once under a
    service supervisor with health checks, retry/backoff and alerting.
 3. **Task store adapter:** map SQLite `tasks` to the customer's work store

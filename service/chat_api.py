@@ -30,7 +30,7 @@ def _state() -> dict:
         "lanes": {
             "local_model": lanes.LOCAL_MODEL,
             "nexus_model": lanes.NEXUS_MODEL,
-            "nexus_key_present": bool(os.environ.get("FIREWORKS_API_KEY", "").strip()),
+            "nexus_key_present": lanes.nexus_key_present(),
             "nexus_authorized": budget.nexus_authorized(),
         },
         "policy": {

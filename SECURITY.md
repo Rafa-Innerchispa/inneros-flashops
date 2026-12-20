@@ -2,10 +2,12 @@
 
 ## Scope
 
-FlashOps is a local demo and pilot prototype, not an internet-facing service.
-The server binds `127.0.0.1` by default and has no authentication. Do not expose
-it to an untrusted network. For a customer deployment, put it behind SSO,
-TLS, authorization, rate limiting and an audit log first.
+FlashOps is a local demo and pilot prototype. The server binds `127.0.0.1` by
+default and the local demo runs without authentication. Do not expose it to an
+untrusted network in that mode. For a shared deployment, set
+`FLASHOPS_AUTH_MODE=required` with an OIDC/Google client and verified-email
+allowlist, put TLS and rate limiting in front, and keep the Python port
+loopback-only.
 
 ## Controls implemented in this staging export
 
@@ -29,6 +31,11 @@ TLS, authorization, rate limiting and an audit log first.
 - **HTTP headers.** `X-Content-Type-Options: nosniff`,
   `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer` and a self-only
   Content-Security-Policy are sent.
+- **Optional OIDC gate.** When required, protected APIs return `401` without a
+  valid session. Login uses signed expiring OAuth state, verified provider
+  email plus allowlist, and an HMAC-SHA256 session cookie with `HttpOnly`,
+  `SameSite=Lax` and `Secure` defaults. State-changing API POSTs reject a
+  cross-site `Origin`. Missing configuration fails closed.
 - **No secrets in the repository.** The staging export contains no API key,
   password, private IP, internal hostname, owner email or private filesystem
   path. `.env.example` has placeholders/defaults only.
@@ -39,8 +46,8 @@ TLS, authorization, rate limiting and an audit log first.
   credentials.
 - Keep the raw historical receipts (which contain an internal hostname) and
   original `.bat` scripts private.
-- Run a content and history secret scan before making the repository public.
-- Make the repository public only after Rafael's explicit approval.
+- Run a content and history secret scan before each public push. The owner
+  explicitly approved and published the sanitized repository.
 - Rotate any key that was ever pasted into chat, Notion or a screenshot.
 
 ## Reporting
