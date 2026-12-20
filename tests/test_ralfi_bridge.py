@@ -1,9 +1,11 @@
 import json
+import io
 import os
 import sys
 import types
 import unittest
 import urllib.error
+import zipfile
 from unittest import mock
 
 from service import ralfi_bridge
@@ -127,6 +129,26 @@ class RalfiBridgeTests(unittest.TestCase):
         self.assertIn("PRIVATE_PERSONAL", seen[0]["allowed_privacy"])
         self.assertEqual(seen[0]["actor"], "RAFAEL")
         self.assertEqual(seen[0]["owner_id"], "RAFAEL")
+
+    def test_extract_text_and_docx_locally(self):
+        text = ralfi_bridge.extract_file(b"hola desde un archivo", "text/plain", "nota.txt")
+        self.assertEqual(text["text"], "hola desde un archivo")
+        self.assertEqual(text["kind"], "Texto")
+        buffer = io.BytesIO()
+        with zipfile.ZipFile(buffer, "w") as archive:
+            archive.writestr("word/document.xml",
+                             '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">'
+                             '<w:body><w:p><w:r><w:t>Hola</w:t></w:r><w:r><w:t> DOCX</w:t></w:r></w:p></w:body></w:document>')
+        docx = ralfi_bridge.extract_file(buffer.getvalue(), ralfi_bridge.DOCX_MIME, "informe.docx")
+        self.assertEqual(docx["kind"], "DOCX")
+        self.assertIn("Hola", docx["text"])
+        self.assertIn("DOCX", docx["text"])
+
+    def test_extract_rejects_unsupported_or_binary_files(self):
+        with self.assertRaises(ValueError):
+            ralfi_bridge.extract_file(b"MZ", "application/x-msdownload", "evil.exe")
+        with self.assertRaises(ValueError):
+            ralfi_bridge.extract_file(b"texto\x00binario", "text/plain", "bin.txt")
 
 
 if __name__ == "__main__":

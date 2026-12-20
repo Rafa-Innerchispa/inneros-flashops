@@ -14,13 +14,29 @@ import urllib.parse
 import urllib.error
 import urllib.request
 import wave
+import zipfile
+import xml.etree.ElementTree as ET
 from pathlib import Path
 from urllib.parse import urlsplit
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 AUDIO_TYPES = {"audio/webm", "audio/ogg", "audio/mp4", "audio/wav", "audio/x-wav"}
 MAX_AUDIO = 2 * 1024 * 1024
+MAX_FILE = 5 * 1024 * 1024
+MAX_FILE_TEXT = 12000
+TEXT_EXTENSIONS = {
+    ".txt", ".md", ".markdown", ".csv", ".tsv", ".json", ".jsonl", ".xml", ".yaml", ".yml",
+    ".log", ".ini", ".cfg", ".conf", ".py", ".js", ".mjs", ".cjs", ".ts", ".tsx", ".jsx",
+    ".html", ".htm", ".css", ".scss", ".sql", ".sh", ".bash", ".ps1", ".java", ".c", ".h",
+    ".cpp", ".hpp", ".cs", ".go", ".rs", ".rb", ".php", ".vue", ".svelte", ".toml",
+}
+TEXT_MIMES = {
+    "application/json", "application/xml", "application/x-yaml", "application/yaml",
+    "application/javascript", "application/x-javascript", "application/x-sh",
+}
+DOCX_MIME = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
 MEDIA_LOCK = threading.Lock()
+FILE_LOCK = threading.Lock()
 
 
 def transcribe(raw, mime):
@@ -85,6 +101,62 @@ def speak(text):
     return raw
 
 
+def _safe_name(raw_name):
+    name = Path(urllib.parse.unquote(raw_name or "archivo")).name
+    name = "".join(ch for ch in name if ch.isprintable() and ch not in "\x00/\\").strip()
+    return name[:120] or "archivo"
+
+
+def _extract_docx(raw):
+    with zipfile.ZipFile(io.BytesIO(raw)) as archive:
+        if "word/document.xml" not in archive.namelist():
+            raise ValueError("invalid_docx")
+        root = ET.fromstring(archive.read("word/document.xml"))
+    parts = [node.text for node in root.iter() if node.tag.endswith("}t") and node.text]
+    return "\n".join(parts)
+
+
+def extract_file(raw, mime, raw_name):
+    """Extract plain text locally from bounded text, code, PDF or DOCX uploads."""
+    name = _safe_name(raw_name)
+    mime = (mime or "application/octet-stream").split(";")[0].strip().lower()
+    if not raw or len(raw) > MAX_FILE:
+        raise ValueError("invalid_file_size")
+    extension = Path(name).suffix.lower()
+    if extension == ".pdf" or mime == "application/pdf":
+        if not raw.startswith(b"%PDF-"):
+            raise ValueError("invalid_pdf")
+        try:
+            from pypdf import PdfReader
+        except ImportError as exc:
+            raise ValueError("pdf_engine_unavailable") from exc
+        reader = PdfReader(io.BytesIO(raw))
+        if len(reader.pages) > 60:
+            raise ValueError("pdf_too_long")
+        text = "\n\n".join((page.extract_text() or "") for page in reader.pages[:30])
+        kind = "PDF"
+    elif extension == ".docx" or mime == DOCX_MIME:
+        text = _extract_docx(raw)
+        kind = "DOCX"
+    elif mime.startswith("text/") or mime in TEXT_MIMES or extension in TEXT_EXTENSIONS:
+        if b"\x00" in raw[:2048]:
+            raise ValueError("binary_file_not_text")
+        text = raw.decode("utf-8", errors="replace")
+        kind = "Código" if extension in {
+            ".py", ".js", ".mjs", ".cjs", ".ts", ".tsx", ".jsx", ".html", ".htm", ".css",
+            ".scss", ".sql", ".sh", ".bash", ".ps1", ".java", ".c", ".h", ".cpp", ".hpp",
+            ".cs", ".go", ".rs", ".rb", ".php", ".vue", ".svelte",
+        } else "Texto"
+    else:
+        raise ValueError("unsupported_file_type")
+    text = text.replace("\r\n", "\n").replace("\r", "\n").strip()
+    if not text:
+        raise ValueError("empty_file")
+    truncated = len(text) > MAX_FILE_TEXT
+    return {"name": name, "kind": kind, "text": text[:MAX_FILE_TEXT],
+            "chars": len(text), "truncated": truncated, "local": True}
+
+
 def memory_context(token, query):
     if not token or not isinstance(query, str) or not query.strip() or len(query) > 1000:
         raise PermissionError("identity_required")
@@ -133,25 +205,38 @@ class Handler(BaseHTTPRequestHandler):
         self.connection.settimeout(15)
         try:
             size = int(self.headers.get("Content-Length", 0))
-            limit = MAX_AUDIO if self.path == "/transcribe" else 8192
+            path = urlsplit(self.path).path
+            limit = MAX_FILE if path == "/extract" else (MAX_AUDIO if path == "/transcribe" else 8192)
             if size <= 0 or size > limit or self.headers.get("Transfer-Encoding"):
                 self.out(413, {"error": "body_limit"})
                 return
-            paths = ("/memory",) if os.getenv("RALFI_BRIDGE_MODE", "media") == "memory" else ("/transcribe", "/speak")
-            if self.path not in paths:
+            paths = ("/memory",) if os.getenv("RALFI_BRIDGE_MODE", "media") == "memory" else (
+                "/transcribe", "/speak", "/extract")
+            if path not in paths:
                 self.out(404, {"error": "not_found"})
                 return
             raw = self.rfile.read(size)
-            if self.path == "/memory":
+            if path == "/memory":
                 bearer = self.headers.get("Authorization", "")
                 token = bearer[7:] if bearer.startswith("Bearer ") else ""
                 self.out(200, memory_context(token, json.loads(raw).get("query")))
+                return
+            if path == "/extract":
+                if not FILE_LOCK.acquire(blocking=False):
+                    self.out(429, {"error": "local_file_busy"})
+                    return
+                try:
+                    result = extract_file(raw, self.headers.get("Content-Type", ""),
+                                          self.headers.get("X-File-Name", "archivo"))
+                    self.out(200, result)
+                finally:
+                    FILE_LOCK.release()
                 return
             if not MEDIA_LOCK.acquire(blocking=False):
                 self.out(429, {"error": "local_voice_busy"})
                 return
             try:
-                if self.path == "/transcribe":
+                if path == "/transcribe":
                     self.out(200, transcribe(raw, self.headers.get("Content-Type", "")))
                 else:
                     self.out(200, speak(json.loads(raw).get("text")), "audio/wav")

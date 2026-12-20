@@ -5,12 +5,14 @@
 Fireworks Ultra-fast Buildathon 2026 · Startup track · InnerChispa LLC
 
 **[Talk to Ralfi IA live](https://flashops.pcdoctor.ai/)** —
-Español / English. Write or record a question; local Qwen answers from owned
-hardware with real per-request timing and token measurements. The page can
-transcribe locally with Whisper, reply with local Piper speech and, after
-InnerAuth login plus explicit opt-in, read authorized InnerOS memory. No public
-shell, customer data, paid cloud fallback or private tools. The previous
-recorded walkthrough is preserved at `/evidence`.
+Español / English. Write, record or attach a file; a 3D workspace and
+ChatGPT-like thread run over local models with real per-request timing and
+token measurements. Choose Automático local, Qwen3-Coder-30B (AMD) or
+Qwen2.5-Coder-7B (Intel); transcribe locally with Whisper, reply with local
+Piper speech and, after InnerAuth login plus explicit opt-in, read authorized
+InnerOS memory. Attachments are extracted locally (PDF/DOCX/text/code) and stay
+in server RAM. No public shell, customer data, paid cloud fallback or private
+tools. The previous recorded walkthrough is preserved at `/evidence`.
 See [Live workspace, voice, identity and measured runs](docs/LIVE_WORKSPACE.md).
 The private `/chat` workspace now has a minimal v0.4 product view with
 technical controls behind **Detalles**. See
@@ -36,7 +38,7 @@ all allow it.
 | **Incident pipeline** | Live host telemetry → alerts → local/cloud correlation → JSON hypothesis → human approval receipt → bounded remediation → before/after host verification | 15 Dec 2026 AMD receipts; 19 Dec live telemetry + local correlation on Intel; server-gate tests |
 | **Local-first ops router** | SQLite task queue → exclusive lease → local Qwen lane → validation → done/failed → stale-lease recovery | 18 Dec Challenge 03 run; 19/20 Dec live Ollama task; offline lifecycle demo |
 | **Budget guard** | Fail-closed Nexus gate: task opt-in + `FLASHOPS_NEXUS_AUTHORIZED=1` + key + daily/monthly/call limits + kill switch | Unit tests; real blocked fallback run; Fireworks support clarification |
-| **Ralfi IA live workspace** | Public root: local Qwen text, browser recording → private Whisper small local bridge, local Piper WAV output, InnerAuth OAuth PKCE login and explicit authorized-memory read; task-reactive atom with real server stages | Public browser smoke; 44 tokens / 749 ms / 0 cloud; Whisper small 4.89 s; OAuth + memory E2E; 87 offline tests |
+| **Ralfi IA live workspace** | Public root: living CSS 3D hero, fixed-top chat thread with internal scroll, local model selector (Auto/30B/7B), local file attachments (PDF/DOCX/text/code), browser recording → private Whisper small bridge, local Piper WAV output, InnerAuth OAuth PKCE login and explicit authorized-memory read | Public browser smoke; Qwen 7B file answer; Auto 30B history answer 7 tokens / 197 ms / 0 cloud; 97 offline tests |
 | **Chat Ops front-end** | `/chat`: animated glass task console over the same SQLite queue and router; modes Local, Auto (local → Nexus) and Nexus explicit; voice dictation + speech output; live lane/model/latency/token/cost cards; local-vs-Nexus savings view | Live AMD Qwen chat UI run; offline suite |
 | **OAuth / shared-deploy gate** | Optional OIDC authorization-code login compatible with Google or InnerAuth endpoints; signed HttpOnly session cookie, verified-email allowlist, signed state, PKCE S256, session rotation and Origin checks | Auth unit + server-gate tests; real InnerAuth + authorized-memory E2E on the live workspace |
 | **Evidence** | JSON receipts for approval and remediation; SQLite results; redacted measured evidence | `evidence/`, [Measured evidence](docs/MEASURED_EVIDENCE.md) |
@@ -322,7 +324,7 @@ src/flashops/        queue, budget, router, recovery, metrics, chat, ops_cli,
 service/             lanes, telemetry, bounded fault, incident/ops/chat API server
 static/              / incident console, /chat task chat, /ops dashboard
 scripts/             offline lifecycle demo, opt-in lane benchmark
-tests/               87 offline tests (unittest)
+tests/               97 offline tests (unittest)
 evidence/            redacted measured outputs
 docs/                architecture, timeline/provenance, economics, rubric map,
                      measured evidence, demo script, submission text, limits
@@ -334,7 +336,7 @@ docs/                architecture, timeline/provenance, economics, rubric map,
 - [Architecture](docs/ARCHITECTURE.md)
 - [Front-end, voice and OAuth](docs/FRONTEND_OAUTH.md)
 - [Public experience and trust boundaries](docs/PUBLIC_EXPERIENCE.md)
-- [Ralfi IA live workspace (v0.6)](docs/LIVE_WORKSPACE.md)
+- [Ralfi IA live workspace (v0.7)](docs/LIVE_WORKSPACE.md)
 - [Technologies](docs/TECHNOLOGIES.md)
 - [Measured evidence](docs/MEASURED_EVIDENCE.md)
 - [Timeline and provenance](docs/TIMELINE_PROVENANCE.md)

@@ -1,17 +1,50 @@
-# v0.6 — Ralfi IA live: local voice, InnerOS identity and authorized memory
+# v0.7 — Ralfi IA live: 3D workspace, local models, files, voice and memory
 
 **Public entry:** https://flashops.pcdoctor.ai/
 
-The public page now exposes **Ralfi IA** over local Qwen. It accepts text or a
-real browser recording, transcribes locally with Whisper, can answer with local
-Piper speech, and can optionally read authorized InnerOS memory after an
-InnerAuth OAuth login. The recorded walkthrough remains at `/evidence`.
+The public page exposes **Ralfi IA** as a living 3D workspace. It accepts text,
+real browser recordings and local file attachments, can choose between local
+models, transcribes with Whisper locally, answers with Piper speech, and can
+optionally read authorized InnerOS memory after an InnerAuth OAuth login. The
+recorded walkthrough remains at `/evidence`.
+
+## v0.7 changes
+
+- **3D scene:** glass cube core, three orbital rings, floating voice/memory/
+  validation nodes, animated connectors, particles, pointer parallax and an
+  explicit **Pausar efectos** control inspired by the CreatorCore motion system.
+  The scene reacts to real stages (`listening`, `transcribing`, `memory`,
+  `inference`, `completed`, `failed`, `speaking`).
+- **ChatGPT-like conversation:** the first message switches to `chat-active`:
+  the hero compresses to a fixed 170px strip at the top, the conversation
+  becomes an internal scroll area, the composer stays at the bottom and the
+  latest answer is scrolled fully into view. The top scene no longer scrolls
+  away. **Nueva conversación** resets the thread without reloading the page.
+- **Local model selector:** `Automático local` (Qwen3-Coder-30B first, Qwen2.5-
+  Coder-7B fallback), `Qwen3-Coder-30B` (AMD local) and `Qwen2.5-Coder-7B`
+  (Intel local). The server allowlist rejects any other model id; there is no
+  paid or cloud route in this process.
+- **Client preferences:** model, local voice replies and 3D effects can be
+  changed from the **Ajustes** panel and persist in browser localStorage.
+- **Local file analysis:** up to 3 files, 5 MB each, extracted by the private
+  loopback bridge. Supports PDF (pypdf), DOCX (stdlib ZIP/XML), text, code,
+  JSON, CSV, XML, YAML, logs and similar text formats. Extracted text stays in
+  server RAM only and is never returned to the browser; the browser receives
+  metadata (`name`, `kind`, `chars`, `truncated`). File content is marked as
+  untrusted data in the prompt.
+- **Conversation history:** the browser sends at most 6 bounded turns (4,000
+  characters total); the server rejects invalid roles/fields and passes valid
+  history to the selected local model.
 
 ## What actually runs
 
 ```text
 Text:   Browser -> Cloudflare -> isolated loopback live service on Intel
-        -> local AMD vLLM / Qwen3-Coder-30B -> validation -> measured result
+        -> allowlisted local router -> AMD vLLM Qwen3 30B or Intel Ollama Qwen 7B
+        -> validation -> measured result
+
+Files:  Browser attachment -> /api/live/files -> private loopback /extract
+        -> PDF/DOCX/text extraction -> RAM only -> file_context in selected local model
 
 Voice:  MediaRecorder -> /api/live/transcribe -> private loopback bridge
         -> ffmpeg 16 kHz mono -> Whisper small (fallback: shared base)
@@ -32,6 +65,20 @@ completed`. The atom reacts to those states; it does not replay a scripted
 animation.
 
 ## Verified on 20 December 2026
+
+- **v0.7 backend:** Qwen2.5-Coder-7B local analyzed a text attachment and
+  answered `ZAFIRO-42`; the attachment metadata did not contain the secret text.
+  The next `auto` request used Qwen3-Coder-30B with conversation history and also
+  answered `ZAFIRO-42` (`7 tokens / 197 ms / 35.5 tok/s / 0 cloud calls`).
+- **v0.7 file formats:** text, DOCX and PDF extraction were verified locally;
+  PDF upload through `/api/live/files` returned `kind=PDF`, `chars=14` without
+  returning extracted text.
+- **v0.7 browser:** the new 3D hero rendered; after sending a message the hero
+  stayed fixed at the top (170px), the conversation used internal scrolling and
+  the assistant answer was fully visible. Settings panel, model selector and
+  file attachment chip were exercised in the public page.
+- **v0.7 regression:** offline suite **97 tests OK**; `node --check`,
+  `compileall` and `git diff --check` OK.
 
 - **Public browser v0.6:** loaded through Cloudflare after the automatic
   browser verification, showed the InnerAuth login link, Whisper-local notice
@@ -66,8 +113,12 @@ excludes hardware, power and operations.
 ## Strictly bounded public scope
 
 - No shell, filesystem tool, MCP tool, agent execution or remediation.
-- No arbitrary model/URL/provider selection. The inference URL is fixed by the
-  server and must be loopback or RFC1918 HTTP with the exact completion path.
+- No arbitrary model/URL/provider selection. Only server-allowlisted local
+  models are selectable; endpoints are fixed by the server and must be loopback
+  or RFC1918 HTTP with the exact completion path.
+- File uploads are bounded to 3 files × 5 MB, type-checked, extracted locally
+  and kept in RAM for 10 minutes. No macros, scripts or embedded objects are
+  executed; no file content is returned to the browser.
 - No Nexus/OpenAI/AWS key, provider client or paid fallback in this process.
 - Anonymous visitors have no memory. The memory checkbox is enabled only after
   a verified InnerAuth login, and the backend independently checks client ID,
@@ -89,6 +140,8 @@ excludes hardware, power and operations.
 | Text quota | 3/IP/minute; 20/hour and 100/day global, UTC |
 | Voice quota | separate 3/IP/minute; 20/hour and 100/day global, UTC |
 | Audio upload | 2 MB max; WebM/MP4/Ogg/WAV; decoded to at most 45 s |
+| File uploads | 3 files × 5 MB max; PDF/DOCX/text/code; extracted text capped at 12,000 chars/file and 16,000 total; RAM only |
+| File quota | separate 5/IP/minute; 40/hour and 200/day global, UTC |
 | Model/voice bridge | loopback only; private bridge services under systemd limits |
 | Prompts/results/audio | RAM/temp files only; task results expire after 10 minutes |
 | Disk persistence | aggregate hourly/daily call counters only |
@@ -144,10 +197,12 @@ python -m compileall -q service tests
 `tests/test_live_app.py` covers task lifecycle, session isolation, concurrency,
 quotas, input bounds, expiry, no prompt/result persistence, refusal of cloud
 URLs, OAuth session rotation, logout, CSP/media playback permission, explicit
-memory gating, server-side token use and source-only memory results.
-`tests/test_ralfi_bridge.py` covers Whisper small preference/fallback, bad audio
-rejection, surface-client and scope checks, non-owner private-memory exclusion
-and owner private-memory access.
+memory gating, server-side token use, source-only memory results, model
+allowlist/routing, history validation, file upload/extraction gating and
+attachment privacy. `tests/test_ralfi_bridge.py` covers Whisper small
+preference/fallback, bad audio rejection, surface-client and scope checks,
+non-owner private-memory exclusion, owner private-memory access and local
+text/DOCX/PDF extraction.
 
 The project submission remains unsent. The public URL and v0.6 evidence are
 ready for owner review, not a reason to claim cloud failover or full product

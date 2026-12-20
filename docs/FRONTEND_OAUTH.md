@@ -4,10 +4,29 @@ The public front door is **https://flashops.pcdoctor.ai/** (`service/live_app.py
 and `static/live.*`). The legacy `/chat` task console and `/evidence` archive
 remain available in their original form.
 
-## Public Ralfi IA workspace (v0.6)
+## Public Ralfi IA workspace (v0.7)
 
-- **Text:** sends a bounded question to the local Qwen lane; shows the real
-  answer plus measured tokens, latency, speed and zero cloud calls.
+- **Text and local model selector:** sends a bounded question to the selected
+  local model: `Automático local` (Qwen3-Coder-30B first, Qwen2.5-Coder-7B
+  fallback), `Qwen3-Coder-30B` (AMD local) or `Qwen2.5-Coder-7B` (Intel local).
+  Unknown model ids are rejected by the server. Answers show measured tokens,
+  latency, speed, model badge and zero cloud calls.
+- **3D workspace and conversation:** the hero is a CSS 3D glass cube with
+  orbital rings, floating nodes, animated connectors, particles, pointer
+  parallax and a motion pause button. Sending the first message adds
+  `chat-active`: the hero becomes a fixed compact strip at the top, the
+  conversation scrolls internally like ChatGPT and the latest answer is
+  scrolled fully into view. **Nueva conversación** resets the thread without a
+  page reload.
+- **Preferences:** **Ajustes** opens a panel for local model, local voice
+  replies and 3D effects; values persist in localStorage. Reduced-motion
+  preferences disable animations.
+- **Attachments:** **Adjuntar** accepts up to 3 files × 5 MB. The browser sends
+  raw bytes to `/api/live/files`; the server calls the private `/extract`
+  bridge and stores only metadata + extracted text in RAM. Supported formats:
+  PDF, DOCX, text, Markdown, CSV, JSON, XML, YAML, logs and common code files.
+  The browser receives `id`, `name`, `kind`, `chars`, `truncated`; extracted
+  text is never returned and is marked as untrusted data in the prompt.
 - **Voice input:** uses `navigator.mediaDevices.getUserMedia` and
   `MediaRecorder` in the browser. Recording stays in the browser until the user
   presses **Detener**; the audio blob is then posted to
@@ -30,10 +49,9 @@ remain available in their original form.
   `with_memory: true`; the server then calls the private `/memory` bridge using
   the access token kept in server memory. The browser receives source titles and
   IDs, never the full private context or token.
-- **States:** the atom reacts to `listening`, `transcribing`, `memory`,
+- **States:** the 3D scene reacts to `listening`, `transcribing`, `memory`,
   `inference`, `validated`, `completed` and `failed`, plus `speaking` while
-  local audio is being prepared/played. Reduced-motion preferences disable the
-  animations.
+  local audio is being prepared/played.
 
 ## OAuth flow and security properties
 
@@ -87,7 +105,8 @@ Security properties:
 | `FLASHOPS_INNERAUTH_INTERNAL_URL` | Server-to-server token/userinfo base; default `http://127.0.0.1:8103` |
 | `FLASHOPS_OIDC_SCOPES` | `openid profile email ralfia:read ralfia:memory:read ralfia:private_memory` |
 | `RALFI_SURFACE_CLIENT_ID` | Same client ID, set only on the private memory bridge |
-| `FLASHOPS_LIVE_LOCAL_URL` | Fixed local OpenAI-compatible Qwen completion URL (loopback/RFC1918 only) |
+| `FLASHOPS_LIVE_LOCAL_URL` | Fixed AMD/local OpenAI-compatible Qwen3 30B completion URL (loopback/RFC1918 only) |
+| `FLASHOPS_LIVE_OLLAMA_URL` | Fixed Intel/local Ollama OpenAI-compatible completion URL; default `http://127.0.0.1:11434/v1/chat/completions` for Qwen2.5-Coder-7B |
 | `FLASHOPS_LIVE_ORIGIN` | Canonical public origin for POST origin checks |
 | `RALFI_WHISPER_SMALL_URL` | Optional private bridge override; default `http://127.0.0.1:19001/asr` |
 | `RALFI_WHISPER_FALLBACK_URL` | Optional fallback; default `http://127.0.0.1:9001/asr` |
@@ -99,14 +118,18 @@ Notion, chat or browser-visible files.
 
 ## Verification performed on 20 December 2026
 
-- Offline suite: **87 tests OK**, including OAuth callback session rotation,
-  logout, token non-exposure, CSP `media-src`, memory gating and private-memory
-  exclusion for non-owners.
+- Offline suite: **97 tests OK**, including OAuth callback session rotation,
+  logout, token non-exposure, CSP `media-src`, memory gating, private-memory
+  exclusion for non-owners, model allowlist/routing, history validation and
+  attachment privacy.
 - Public browser: v0.6 UI loaded, text query answered by local Qwen, and local
   Piper audio played from the returned blob.
 - Controlled OAuth + memory E2E: callback created a new session, identity was
   authenticated as the owner with memory permission, memory task completed
   with four source titles, logout removed identity and test tokens were revoked.
+- v0.7 local file + model E2E: Qwen2.5-Coder-7B analyzed a text attachment and
+  answered `ZAFIRO-42`; the next Auto request used Qwen3-Coder-30B with history
+  and answered `ZAFIRO-42` (7 tokens / 197 ms / 35.5 tok/s / 0 cloud calls).
 - Real synthetic WAV: Whisper `small` returned HTTP 200 through the private
   bridge; warm calls were about 4.6–4.9 s. Accuracy on the synthetic sample had
   minor errors; no cloud speech service was called.

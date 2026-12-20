@@ -98,15 +98,16 @@ class InnerOSIdentity:
             self.sessions.pop(owner, None)
 
 
-def bridge_request(path, *, data, token=None, mime="application/json"):
+def bridge_request(path, *, data, token=None, mime="application/json", headers=None):
     """Fixed private loopback capability bridge; private code/keys stay separate."""
-    if path not in ("/transcribe", "/speak", "/memory"):
+    if path not in ("/transcribe", "/speak", "/memory", "/extract"):
         raise ValueError("bridge_path")
-    headers = {"Content-Type": mime}
+    request_headers = {"Content-Type": mime}
     if token:
-        headers["Authorization"] = "Bearer " + token
+        request_headers["Authorization"] = "Bearer " + token
+    request_headers.update(headers or {})
     port = 18795 if path == "/memory" else 18794
-    req = urllib.request.Request(f"http://127.0.0.1:{port}" + path, data, headers)
+    req = urllib.request.Request(f"http://127.0.0.1:{port}" + path, data, request_headers)
     with urllib.request.urlopen(req, timeout=100) as response:
         raw = response.read(3 * 1024 * 1024)
     return raw

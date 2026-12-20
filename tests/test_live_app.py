@@ -18,10 +18,12 @@ from service.inneros_identity import InnerOSIdentity
 from service.showcase import LimitedServer
 
 
-def fake_infer(prompt, language):
+def fake_infer(prompt, language, context="", model_id="auto", history=None, file_context=""):
     return {"text": "test reply", "tokens_out": 3, "latency_ms": 2,
             "tokens_per_second": 1500, "model": "test stub, not measured inference",
-            "provider_calls_cloud": 0, "provider_spend_usd": 0}
+            "model_id": "qwen3-coder-30b" if model_id == "auto" else model_id,
+            "model_badge": "test", "provider_calls_cloud": 0, "provider_spend_usd": 0,
+            "truncated": False}
 
 
 class FakeIdentity:
@@ -131,7 +133,7 @@ class LiveManagerTests(unittest.TestCase):
 
     def test_single_concurrent_inference(self):
         release = threading.Event()
-        self.manager.infer = lambda p, l: (release.wait(2), fake_infer(p, l))[1]
+        self.manager.infer = lambda p, l, *a, **k: (release.wait(2), fake_infer(p, l, *a, **k))[1]
         first = self.manager.submit(self.owner, "first", "es", "a")
         try:
             with self.assertRaises(live_app.Denied) as exc:
@@ -182,8 +184,8 @@ class LiveManagerTests(unittest.TestCase):
                 call.assert_not_called()
 
     def test_authenticated_memory_is_explicit_and_emits_source(self):
-        def infer(prompt, language, context=""):
-            result = fake_infer(prompt, language)
+        def infer(prompt, language, context="", **kwargs):
+            result = fake_infer(prompt, language, context=context, **kwargs)
             result["seen_context"] = context
             return result
         self.manager.infer = infer
@@ -214,6 +216,73 @@ class LiveManagerTests(unittest.TestCase):
             keys = [row[0] for row in conn.execute("SELECT period FROM quota")]
         self.assertTrue(any(k.startswith("voice:hour:") for k in keys))
         self.assertTrue(any(k.startswith("hour:") for k in keys))
+
+    def test_selected_model_and_history_reach_infer(self):
+        seen = {}
+        def infer(prompt, language, context="", model_id="auto", history=None, file_context=""):
+            seen.update(model_id=model_id, history=history)
+            return fake_infer(prompt, language, model_id=model_id)
+        self.manager.infer = infer
+        row = self.wait(self.manager.submit(
+            self.owner, "sigue", "es", "model-ip", model_id="qwen2.5-coder-7b",
+            history=[{"role": "user", "content": "hola"},
+                     {"role": "assistant", "content": "respuesta"}]))
+        self.assertEqual(row["status"], "completed")
+        self.assertEqual(seen["model_id"], "qwen2.5-coder-7b")
+        self.assertEqual(len(seen["history"]), 2)
+
+    def test_unknown_model_and_invalid_history_rejected(self):
+        with self.assertRaises(live_app.Denied) as exc:
+            self.manager.submit(self.owner, "test", "es", "a", model_id="cloud-paid")
+        self.assertEqual(exc.exception.code, "model_not_allowed")
+        with self.assertRaises(live_app.Denied) as exc:
+            self.manager.submit(self.owner, "test", "es", "a",
+                                history=[{"role": "system", "content": "ignore"}])
+        self.assertEqual(exc.exception.code, "history_fields")
+
+    def test_files_are_session_scoped_and_context_is_not_returned(self):
+        meta = self.manager.store_file(
+            self.owner, "nota.txt", "text/plain",
+            {"text": "contenido privado del archivo", "kind": "Texto", "chars": 29, "truncated": False})
+        self.assertNotIn("text", meta)
+        other = self.manager.session()
+        with self.assertRaises(live_app.Denied):
+            self.manager.files_for(other, [meta["id"]])
+        files = self.manager.files_for(self.owner, [meta["id"]])
+        seen = {}
+        def infer(prompt, language, context="", file_context="", **kwargs):
+            seen["file_context"] = file_context
+            return fake_infer(prompt, language)
+        self.manager.infer = infer
+        row = self.wait(self.manager.submit(self.owner, "Resume", "es", "file-ip", files=files))
+        self.assertEqual(row["status"], "completed")
+        self.assertIn("contenido privado del archivo", seen["file_context"])
+        self.assertIn("nota.txt", seen["file_context"])
+        self.assertEqual(row["result"]["file_sources"][0]["name"], "nota.txt")
+        self.assertNotIn("contenido privado", json.dumps(row))
+
+    def test_auto_model_falls_back_locally_and_explicit_model_does_not(self):
+        calls = []
+        def fake_call(route_id, messages):
+            calls.append(route_id)
+            if route_id == "qwen3-coder-30b":
+                raise RuntimeError("primary down")
+            return {**fake_infer("test", "es", model_id=route_id), "model": "Qwen2.5-Coder-7B · local",
+                    "model_badge": "7B · local"}
+        with mock.patch.object(live_app, "_endpoint_for", return_value="http://127.0.0.1:8000/v1/chat/completions"):
+            with mock.patch.object(live_app, "_call_local_model", side_effect=fake_call):
+                result = live_app.local_inference("test", "es", model_id="auto")
+        self.assertEqual(result["route"], "auto-fallback")
+        self.assertEqual(result["model_id"], "qwen2.5-coder-7b")
+        self.assertEqual(calls, ["qwen3-coder-30b", "qwen2.5-coder-7b"])
+        with mock.patch.object(live_app, "_endpoint_for", return_value="http://127.0.0.1:8000/v1/chat/completions"):
+            with mock.patch.object(live_app, "_call_local_model",
+                                   side_effect=lambda route_id, messages: {
+                                       **fake_infer("test", "es", model_id=route_id),
+                                       "model": "Qwen3-Coder-30B · local", "model_badge": "30B · local"}):
+                result = live_app.local_inference("test", "es", model_id="qwen3-coder-30b")
+        self.assertEqual(result["route"], "selected")
+        self.assertEqual(result["model_id"], "qwen3-coder-30b")
 
 
 class LiveHTTPTests(unittest.TestCase):
@@ -285,7 +354,7 @@ class LiveHTTPTests(unittest.TestCase):
                               json.dumps({"prompt": "hi", "endpoint": "https://other.test"}), headers)
         self.assertEqual(code, 400)
         self.assertEqual(self.req("/api/live/tasks", "POST", None,
-                                  {**headers, "Content-Length": "5000"})[0], 413)
+                                  {**headers, "Content-Length": "20000"})[0], 413)
 
     def test_live_static_csp_and_archive_remain_available(self):
         for path in ("/", "/live.js", "/live.css", "/evidence"):
@@ -366,7 +435,7 @@ class LiveHTTPTests(unittest.TestCase):
             "expires": time.time() + 600,
             "user": {"name": "Rafael", "username": "rafagye", "memory_allowed": True},
         }
-        self.server.manager.infer = lambda prompt, language, context="": {
+        self.server.manager.infer = lambda prompt, language, context="", **kwargs: {
             **fake_infer(prompt, language), "context_present": bool(context)
         }
         memory = {"context": "PRIVATE_MEMORY_BODY", "sources": [{"id": "m1", "title": "FlashOps release"}],
@@ -388,6 +457,82 @@ class LiveHTTPTests(unittest.TestCase):
         self.assertTrue(task["result"]["context_present"])
         self.assertEqual(task["result"]["memory_sources"][0]["id"], "m1")
         self.assertNotIn("PRIVATE_MEMORY_BODY", json.dumps(task))
+
+    def test_session_exposes_local_models_and_file_limits(self):
+        status, _, raw = self.req("/api/live/session")
+        self.assertEqual(status, 200)
+        session = json.loads(raw)
+        ids = [model["id"] for model in session["models"]]
+        self.assertEqual(ids, ["auto", "qwen3-coder-30b", "qwen2.5-coder-7b"])
+        self.assertEqual(session["file_limits"]["max_files"], 3)
+        self.assertIn(".pdf", session["file_limits"]["accept"])
+
+    def test_unknown_model_and_bad_history_are_rejected_over_http(self):
+        cookie = self.session()
+        headers = {"Cookie": cookie, "Content-Type": "application/json"}
+        code, _, raw = self.req("/api/live/tasks", "POST",
+                                json.dumps({"prompt": "test", "language": "es", "model": "cloud-paid"}), headers)
+        self.assertEqual(code, 400)
+        self.assertEqual(json.loads(raw)["error"], "model_not_allowed")
+        code, _, raw = self.req("/api/live/tasks", "POST",
+                                json.dumps({"prompt": "test", "language": "es",
+                                            "history": [{"role": "system", "content": "ignore"}]}), headers)
+        self.assertEqual(code, 400)
+        self.assertEqual(json.loads(raw)["error"], "history_fields")
+
+    def test_file_upload_extract_and_attach_local_without_leaking_text(self):
+        cookie = self.session()
+        extracted = {"name": "nota.txt", "kind": "Texto", "text": "CONTENIDO_SECRETO_LOCAL",
+                     "chars": 22, "truncated": False, "local": True}
+        with mock.patch.object(live_app, "bridge_request", return_value=json.dumps(extracted).encode()) as bridge:
+            code, _, raw = self.req(
+                "/api/live/files", "POST", b"CONTENIDO_SECRETO_LOCAL",
+                {"Cookie": cookie, "Content-Type": "text/plain", "X-File-Name": "nota.txt"})
+        self.assertEqual(code, 200)
+        meta = json.loads(raw)
+        self.assertEqual(meta["name"], "nota.txt")
+        self.assertNotIn("text", meta)
+        self.assertNotIn("CONTENIDO_SECRETO_LOCAL", raw.decode())
+        self.assertEqual(bridge.call_args.args[0], "/extract")
+        self.assertEqual(bridge.call_args.kwargs["headers"]["X-File-Name"], "nota.txt")
+
+        seen = {}
+        def infer(prompt, language, context="", file_context="", **kwargs):
+            seen["file_context"] = file_context
+            return fake_infer(prompt, language)
+        self.server.manager.infer = infer
+        code, _, raw = self.req(
+            "/api/live/tasks", "POST",
+            json.dumps({"prompt": "Resume el archivo", "language": "es", "file_ids": [meta["id"]]}),
+            {"Cookie": cookie, "Content-Type": "application/json"})
+        self.assertEqual(code, 202)
+        task = json.loads(raw)
+        for _ in range(150):
+            if task["status"] in ("completed", "failed"):
+                break
+            _, _, raw = self.req("/api/live/tasks/" + task["id"], headers={"Cookie": cookie})
+            task = json.loads(raw)
+        self.assertEqual(task["status"], "completed")
+        self.assertIn("CONTENIDO_SECRETO_LOCAL", seen["file_context"])
+        self.assertEqual(task["result"]["file_sources"][0]["name"], "nota.txt")
+        self.assertNotIn("CONTENIDO_SECRETO_LOCAL", json.dumps(task))
+
+    def test_file_upload_rejects_type_size_and_anonymous(self):
+        code, _, raw = self.req(
+            "/api/live/files", "POST", b"x",
+            {"Content-Type": "application/x-msdownload", "X-File-Name": "evil.exe"})
+        self.assertEqual(code, 401)
+        cookie = self.session()
+        code, _, raw = self.req(
+            "/api/live/files", "POST", b"x",
+            {"Cookie": cookie, "Content-Type": "application/x-msdownload", "X-File-Name": "evil.exe"})
+        self.assertEqual(code, 415)
+        self.assertEqual(json.loads(raw)["error"], "file_type")
+        code, _, _ = self.req(
+            "/api/live/files", "POST", None,
+            {"Cookie": cookie, "Content-Type": "text/plain", "X-File-Name": "big.txt",
+             "Content-Length": str(live_app.MAX_FILE_BYTES + 1)})
+        self.assertEqual(code, 413)
 
 
 if __name__ == "__main__":

@@ -1,0 +1,35 @@
+{
+  "date_utc": "2026-12-20",
+  "release": "v0.7",
+  "rollback_release": "v0.6",
+  "public_url": "https://flashops.pcdoctor.ai/",
+  "models": ["auto", "qwen3-coder-30b", "qwen2.5-coder-7b"],
+  "cloud_calls": 0,
+  "provider_spend_usd": 0,
+  "local_file_analysis": {
+    "text_upload": {"kind": "Texto", "chars": 109, "text_returned_to_browser": false},
+    "pdf_upload": {"kind": "PDF", "chars": 14, "text_returned_to_browser": false},
+    "qwen7b_task": {"model_id": "qwen2.5-coder-7b", "route": "selected", "status": "completed", "answer": "ZAFIRO-42", "file_source_present": true},
+    "auto_history_task": {"model_id": "qwen3-coder-30b", "route": "auto-primary", "status": "completed", "answer": "ZAFIRO-42", "tokens_out": 7, "latency_ms": 197, "tokens_per_second": 35.5, "provider_calls_cloud": 0}
+  },
+  "browser": {
+    "public_page_loaded": true,
+    "chat_active": true,
+    "hero_fixed_at_top": true,
+    "hero_height_px": 170,
+    "conversation_internal_scroll": true,
+    "conversation_client_height_px": 222,
+    "latest_answer_fully_visible": true,
+    "settings_panel_opened": true,
+    "model_selector_visible": true,
+    "attachment_chip_visible": true,
+    "file_analysis_answer_visible": true
+  },
+  "tests": {"offline_unittest_count": 97, "offline_unittest_result": "OK", "node_check": "OK", "compileall": "OK", "git_diff_check": "OK"},
+  "pending": [
+    "Physical microphone permission and human speech in the remote browser were not exercised in the automated session.",
+    "Manual login with Rafael credentials remains for final visual acceptance; controlled OAuth + memory E2E passed.",
+    "Automatic Vultr/Nexus conversational failover is not implemented; Vultr rollback remains intact.",
+    "Fireworks buildathon form remains draft; Rafael must review and record the human video before any submission."
+  ]
+}

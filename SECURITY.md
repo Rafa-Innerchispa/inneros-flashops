@@ -2,8 +2,14 @@
 
 ## Scope
 
-**v0.6 live deployment:** `service.live_app` exposes Ralfi IA over bounded
-local Qwen, local Whisper transcription and local Piper speech. Anonymous
+**v0.7 live deployment:** `service.live_app` exposes Ralfi IA over an allowlisted
+set of local models (Qwen3-Coder-30B on AMD and Qwen2.5-Coder-7B on Intel),
+local Whisper transcription, local Piper speech and bounded local file
+analysis. Files are limited to 3 × 5 MB, type-checked and extracted by the
+private loopback `/extract` bridge (PDF/DOCX/text/code); extracted text stays in
+server RAM only, is capped at 12,000 chars per file / 16,000 total and is never
+returned to the browser. File quotas are separate (5/IP/minute, 40/hour and
+200/day). No file content is executed or sent to the cloud. Anonymous
 visitors have no memory. After InnerAuth OAuth2 code + PKCE S256 login, the
 server may read authorized InnerOS memory through a private loopback bridge
 only when the user explicitly enables **Memoria InnerOS**. Access tokens stay
