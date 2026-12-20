@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FlashOps — ops router metrics</title>
+<style>
+  :root{--bg:#06080f;--panel:#0e1420;--line:#223048;--txt:#e6edf8;--dim:#8a9bb8;--ok:#3dd68c;--warn:#ffb454}
+  body{background:var(--bg);color:var(--txt);font:14px/1.5 system-ui,sans-serif;padding:24px;max-width:960px;margin:0 auto}
+  h1{font-size:20px;margin-bottom:4px}
+  .sub{color:var(--dim);margin-bottom:18px;font-size:13px}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  @media(max-width:720px){.grid{grid-template-columns:1fr}}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px}
+  .card h2{font-size:11px;text-transform:uppercase;letter-spacing:.12em;color:var(--dim);margin-bottom:10px}
+  .row{display:flex;justify-content:space-between;padding:4px 0;border-bottom:1px dashed #1a2638;font-size:13px}
+  .row:last-child{border:0}
+  .row b{font-variant-numeric:tabular-nums}
+  button{margin-top:14px;margin-right:8px;padding:8px 14px;border-radius:8px;border:1px solid var(--line);
+         background:#121a28;color:var(--txt);cursor:pointer;font-size:13px}
+  button:hover{border-color:#3d5f8f}
+  pre{background:#0a1018;border:1px solid var(--line);border-radius:8px;padding:10px;font-size:11px;
+       overflow:auto;max-height:280px;margin-top:12px}
+  a{color:#7eb8ff}
+  .ok{color:var(--ok)} .warn{color:var(--warn)}
+</style>
+</head>
+<body>
+<h1>FlashOps ops router</h1>
+<p class="sub">Local-first Qwen queue · SQLite metrics · Nexus only when authorized + budget allows.
+  <a href="/chat">Chat Ops</a> · <a href="/">Incident demo</a></p>
+<div class="grid">
+  <div class="card"><h2>Queue</h2><div id="queueRows"></div></div>
+  <div class="card"><h2>Budget (fireworks)</h2><div id="budgetRows"></div></div>
+</div>
+<button type="button" id="btnRefresh">Refresh</button>
+<button type="button" id="btnRecover">Recover stale leases</button>
+<button type="button" id="btnRunOnce">Run one pending task</button>
+<pre id="log">loading…</pre>
+<script>
+async function j(u,m,b){const r=await fetch(u,{method:m||"GET",headers:b?{"Content-Type":"application/json"}:{},
+  body:b?JSON.stringify(b):undefined});return r.json()}
+const esc = v => String(v ?? "—").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+function rows(obj,keys){return keys.map(k=>`<div class="row"><span>${esc(k)}</span><b>${esc(obj[k])}</b></div>`).join("")}
+async function refresh(){
+  const m=await j("/api/ops/metrics");
+  const c=m.queue.counts||{};
+  document.getElementById("queueRows").innerHTML=rows(
+    {pending:c.pending||0,leased:c.leased||0,done:c.done||0,failed:c.failed||0,total:m.queue.total_tasks},
+    ["pending","leased","done","failed","total"]);
+  const b=m.budget||{};
+  document.getElementById("budgetRows").innerHTML=rows({
+    kill_switch:b.kill_switch,
+    nexus_authorized:b.nexus_authorized,
+    remaining_day_usd:b.remaining_day_usd,
+    remaining_month_usd:b.remaining_month_usd,
+    calls_today:b.calls_today,
+    remaining_calls_today:b.remaining_calls_today
+  }, Object.keys({kill_switch:1,nexus_authorized:1,remaining_day_usd:1,remaining_month_usd:1,calls_today:1,remaining_calls_today:1}));
+  document.getElementById("log").textContent=JSON.stringify(m,null,2);
+}
+document.getElementById("btnRefresh").onclick=()=>refresh().catch(e=>alert(e));
+document.getElementById("btnRecover").onclick=async()=>{
+  const r=await j("/api/ops/recover","POST",{});
+  document.getElementById("log").textContent=JSON.stringify(r,null,2);
+  await refresh();
+};
+document.getElementById("btnRunOnce").onclick=async()=>{
+  const r=await j("/api/ops/run-once","POST",{});
+  document.getElementById("log").textContent=JSON.stringify(r,null,2);
+  await refresh();
+};
+refresh().catch(e=>{document.getElementById("log").textContent=String(e)});
+</script>
+</body>
+</html>

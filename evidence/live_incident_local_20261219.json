@@ -1,0 +1,109 @@
+{
+  "evidence_type": "live_local_incident_validation",
+  "captured_at_utc": "2026-12-20T01:38:00Z",
+  "redaction": {
+    "host": "[redacted]",
+    "endpoint": "[redacted]",
+    "raw_files_kept_private": true
+  },
+  "environment": {
+    "inference_backend": "Ollama local OpenAI-compatible endpoint",
+    "model": "qwen2.5-coder:7b",
+    "fault_injected": false,
+    "remediation_performed": false,
+    "cloud_calls": 0
+  },
+  "snapshot": {
+    "host": "demo-host",
+    "collected_at": 1797730676.7931976,
+    "metrics": {
+      "load1": 5.99,
+      "cores": 8,
+      "cpu_pct": 50.0,
+      "mem_pct": 55.3,
+      "disk": {
+        "total_gb": 941.3,
+        "used_gb": 532.6,
+        "free_gb": 369.3,
+        "pct": 56.6
+      },
+      "auth_failures_15m": 0,
+      "containers": 22,
+      "vllm": {
+        "ok": false,
+        "error": "<urlopen error [Errno 111] Connection refused>"
+      }
+    },
+    "alerts": [
+      {
+        "ts": 1797730676.7931976,
+        "host": "demo-host",
+        "source": "host",
+        "severity": "warning",
+        "signal": "cpu_load",
+        "message": "load1 5.99 on 8 cores (75%)",
+        "tags": {}
+      },
+      {
+        "ts": 1797730676.7931976,
+        "host": "demo-host",
+        "source": "vllm",
+        "severity": "warning",
+        "signal": "inference",
+        "message": "local vLLM endpoint unreachable",
+        "tags": {}
+      }
+    ]
+  },
+  "correlation": {
+    "lane": "local_qwen",
+    "ok": true,
+    "latency_s": 3.19,
+    "model": "qwen2.5-coder:7b",
+    "tokens_out": 144,
+    "tok_per_s": 45.1,
+    "prompt_chars": 538,
+    "hypothesis": {
+      "title": "Routine Noise",
+      "confidence": 0.2,
+      "root_cause": "Normal system load and resource usage within expected limits.",
+      "proposed_action": "Monitor closely for any unusual trends over the next hour.",
+      "evidence": [
+        "CPU load is at 50.0% of capacity, which is below the threshold for concern.",
+        "Memory usage is at 55.3%, which is within acceptable limits.",
+        "Disk usage is at 56.6%, which is close to but not exceeding the warning threshold.",
+        "No authentication failures in the last 15 minutes."
+      ]
+    }
+  },
+  "approval": {
+    "receipt_id": "19cef1fcea60d2d1",
+    "approved_at": 1797730680.084585,
+    "approved_by": "rafael-local-validation",
+    "host": "demo-host",
+    "lane": "local_qwen",
+    "model": "qwen2.5-coder:7b",
+    "latency_s": 3.19,
+    "tok_per_s": 45.1,
+    "hypothesis": {
+      "title": "Routine Noise",
+      "confidence": 0.2,
+      "root_cause": "Normal system load and resource usage within expected limits.",
+      "proposed_action": "Monitor closely for any unusual trends over the next hour.",
+      "evidence": [
+        "CPU load is at 50.0% of capacity, which is below the threshold for concern.",
+        "Memory usage is at 55.3%, which is within acceptable limits.",
+        "Disk usage is at 56.6%, which is close to but not exceeding the warning threshold.",
+        "No authentication failures in the last 15 minutes."
+      ]
+    },
+    "snapshot_digest": "408a0b696e13b0a0",
+    "decision": "approved",
+    "policy": "human-in-the-loop required before any host mutation"
+  },
+  "notes": [
+    "Lane label local_qwen is historical; backend for this validation was local Ollama qwen2.5-coder:7b.",
+    "The vLLM health probe warning is expected on this host because Ollama listens on 11434, not 8000.",
+    "Approval was exercised; remediation was intentionally not called because no fault was injected."
+  ]
+}

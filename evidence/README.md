@@ -1,0 +1,17 @@
+# Evidence files
+
+These are redacted reproductions of live local validation runs on 2026-12-20.
+Internal hostnames, endpoints and raw historical receipts remain private.
+
+| File | What it shows |
+|---|---|
+| `live_local_task_20261219.json` | Real `ops_cli run-once` against local Ollama `qwen2.5-coder:7b`: task `done`, 0.64 s, 6 tokens, zero cloud calls |
+| `live_incident_local_20261219.json` | Live telemetry + local Ollama correlation (3.19 s, 144 tokens) + human approval receipt; no fault injected/remediated |
+| `live_chat_local_20261219.json` | `/chat` local message (0.31 s, 4 tokens, provider spend $0, avoided estimate $0.00296) + Nexus explicit mode blocked before cloud call; queue done 1 / failed 1 |
+| `live_amd_task_20261220.json` | Real `ops_cli run-once` against AMD vLLM Qwen3-Coder-30B: 0.12 s, 5 tokens, `FLASHOPS_AMD_OK`, task `done`, zero cloud calls |
+| `live_amd_chat_20261220.json` | `/chat` on AMD vLLM Qwen3-Coder-30B: local 0.66 s / 6 tokens, provider spend $0, avoided estimate $0.00296; Nexus explicit blocked; queue done 1 / failed 1 |
+| `live_amd_incident_20261220.json` | AMD live telemetry + local Qwen3 correlation (3.27 s, 177 tokens, 54.2 tok/s, confidence 0.65) + approval receipt `382b40f5c5fd0b93`; no fault injected/remediated |
+
+The local avoided estimate is configurable and is **not** a bill. Raw
+historical AMD receipts and their SHA-256 references are documented in
+`docs/MEASURED_EVIDENCE.md`.

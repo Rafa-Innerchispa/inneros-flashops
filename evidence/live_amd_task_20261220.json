@@ -1,0 +1,23 @@
+{
+  "ok": true,
+  "task_id": "live-amd-20261220",
+  "result": {
+    "task_id": "live-amd-20261220",
+    "selected_lane": "local_qwen",
+    "preferred_lane": "local",
+    "local": {
+      "lane": "local_qwen",
+      "ok": true,
+      "latency_s": 0.12,
+      "model": "QuantTrio/Qwen3-Coder-30B-A3B-Instruct-AWQ",
+      "tokens_out": 5,
+      "tok_per_s": 42.7,
+      "text": "FLASHOPS_AMD_OK"
+    },
+    "nexus": null,
+    "fallback_used": false,
+    "ok": true,
+    "validated": true,
+    "text": "FLASHOPS_AMD_OK"
+  }
+}

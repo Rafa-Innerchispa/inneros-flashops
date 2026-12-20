@@ -1,0 +1,100 @@
+{
+  "evidence_type": "live_amd_incident_snapshot_local_qwen3_and_approval",
+  "captured_at_utc": "2026-12-20T01:55:07Z",
+  "redaction": {
+    "host": "[redacted]",
+    "raw_files_kept_private": true
+  },
+  "environment": {
+    "inference_backend": "vLLM on AMD local",
+    "model": "QuantTrio/Qwen3-Coder-30B-A3B-Instruct-AWQ",
+    "fault_injected": false,
+    "remediation_performed": false,
+    "cloud_calls": 0
+  },
+  "snapshot": {
+    "host": "demo-host",
+    "collected_at": 1797731704.1886735,
+    "metrics": {
+      "load1": 1.72,
+      "cores": 16,
+      "cpu_pct": 3.4,
+      "mem_pct": 41.3,
+      "disk": {
+        "total_gb": 500.2,
+        "used_gb": 369.7,
+        "free_gb": 109.07,
+        "pct": 73.9
+      },
+      "auth_failures_15m": 0,
+      "containers": 14,
+      "vllm": {
+        "ok": true,
+        "model": "QuantTrio/Qwen3-Coder-30B-A3B-Instruct-AWQ"
+      }
+    },
+    "alerts": [
+      {
+        "ts": 1797731704.1886735,
+        "host": "demo-host",
+        "source": "host",
+        "severity": "info",
+        "signal": "heartbeat",
+        "message": "all host signals within thresholds",
+        "tags": {}
+      }
+    ]
+  },
+  "correlation": {
+    "lane": "local_qwen",
+    "ok": true,
+    "latency_s": 3.27,
+    "model": "QuantTrio/Qwen3-Coder-30B-A3B-Instruct-AWQ",
+    "tokens_out": 177,
+    "tok_per_s": 54.2,
+    "prompt_chars": 483,
+    "hypothesis": {
+      "title": "High Disk Usage on [internal host]",
+      "confidence": 0.65,
+      "root_cause": "Disk utilization at 73.9% exceeds typical thresholds, likely due to log rotation, temporary file buildup, or I/O intensive processes",
+      "proposed_action": "Investigate disk usage patterns, check for large log files or temporary files, monitor for sustained high disk I/O",
+      "evidence": [
+        "disk_pct=73.9 is above normal threshold (typically <80%)",
+        "cpu_pct=3.4 is low, suggesting no CPU bottleneck",
+        "mem_pct=41.3 is within normal range",
+        "auth_fail_15m=0 indicates no authentication issues",
+        "heartbeat shows all signals within thresholds"
+      ]
+    }
+  },
+  "approval": {
+    "receipt_id": "382b40f5c5fd0b93",
+    "approved_at": 1797731707.521974,
+    "approved_by": "rafael-amd-local-validation",
+    "host": "demo-host",
+    "lane": "local_qwen",
+    "model": "QuantTrio/Qwen3-Coder-30B-A3B-Instruct-AWQ",
+    "latency_s": 3.27,
+    "tok_per_s": 54.2,
+    "hypothesis": {
+      "title": "High Disk Usage on [internal host]",
+      "confidence": 0.65,
+      "root_cause": "Disk utilization at 73.9% exceeds typical thresholds, likely due to log rotation, temporary file buildup, or I/O intensive processes",
+      "proposed_action": "Investigate disk usage patterns, check for large log files or temporary files, monitor for sustained high disk I/O",
+      "evidence": [
+        "disk_pct=73.9 is above normal threshold (typically <80%)",
+        "cpu_pct=3.4 is low, suggesting no CPU bottleneck",
+        "mem_pct=41.3 is within normal range",
+        "auth_fail_15m=0 indicates no authentication issues",
+        "heartbeat shows all signals within thresholds"
+      ]
+    },
+    "snapshot_digest": "7ebc6b55e77fd076",
+    "decision": "approved",
+    "policy": "human-in-the-loop required before any host mutation"
+  },
+  "notes": [
+    "No fault was injected and no remediation was called; this validates live telemetry, local Qwen3 correlation and the human approval receipt.",
+    "Host is idle and all signals are within thresholds; the model produced a low/medium-confidence hypothesis for human review."
+  ]
+}

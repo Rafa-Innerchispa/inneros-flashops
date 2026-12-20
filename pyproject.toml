@@ -1,0 +1,18 @@
+[project]
+name = "inneros-flashops"
+version = "0.2.0"
+description = "Local-first incident intelligence and task routing with evidence-backed human approval"
+readme = "README.md"
+requires-python = ">=3.10"
+license = {text = "Apache-2.0"}
+
+[project.scripts]
+flashops-demo = "flashops.cli:main"
+flashops-ops = "flashops.ops_cli:main"
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+where = ["src"]

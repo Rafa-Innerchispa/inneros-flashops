@@ -1,0 +1,22 @@
+{
+  "ok": true,
+  "task_id": "live-local-intel-20261219",
+  "result": {
+    "task_id": "live-local-intel-20261219",
+    "selected_lane": "local_qwen",
+    "local": {
+      "lane": "local_qwen",
+      "ok": true,
+      "latency_s": 0.64,
+      "model": "qwen2.5-coder:7b",
+      "tokens_out": 6,
+      "tok_per_s": 9.4,
+      "text": "FLASHOPS_LIVE_OK"
+    },
+    "nexus": null,
+    "fallback_used": false,
+    "ok": true,
+    "validated": true,
+    "text": "FLASHOPS_LIVE_OK"
+  }
+}

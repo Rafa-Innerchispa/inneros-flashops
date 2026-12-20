@@ -1,0 +1,152 @@
+{
+  "evidence_type": "live_chat_console_local_and_blocked_nexus",
+  "captured_at_utc": "2026-12-20T01:40:39Z",
+  "environment": {
+    "inference_backend": "Ollama local OpenAI-compatible endpoint",
+    "model": "qwen2.5-coder:7b",
+    "cloud_calls": 0,
+    "nexus_authorized": false,
+    "nexus_key_present": false
+  },
+  "local_message": {
+    "ok": true,
+    "task_id": "ops_2d528c34ec14",
+    "mode": "local",
+    "assistant": {
+      "id": 2,
+      "task_id": "ops_2d528c34ec14",
+      "role": "assistant",
+      "content": "CHAT_LOCAL_OK",
+      "ok": true,
+      "lane": "local_qwen",
+      "model": "qwen2.5-coder:7b",
+      "latency_s": 0.31,
+      "tokens_out": 4,
+      "tok_per_s": 13.0,
+      "cost_usd": 0.0,
+      "avoided_usd": 0.00296,
+      "created_at": "2026-12-20T01:40:39.479183+00:00",
+      "metadata": {
+        "mode": "local",
+        "fallback_used": false,
+        "validated": true,
+        "reserved_usd": null
+      }
+    },
+    "savings": {
+      "local_turns": 1,
+      "local_tokens_out": 4,
+      "local_provider_spend_usd": 0.0,
+      "local_avoided_estimate_usd": 0.00296,
+      "local_reference_usd_per_turn": 0.00296,
+      "nexus_turns": 0,
+      "nexus_tokens_out": 0,
+      "nexus_list_estimate_usd": 0.0,
+      "total_provider_estimate_usd": 0.0,
+      "note": "Local provider spend is $0 on owned hardware (electricity/GPU amortization excluded). Local avoided estimate uses the configurable per-turn reference, not a bill. Nexus list estimate is usage.cost reported by the lane when available, not cash saved."
+    }
+  },
+  "nexus_message_blocked": {
+    "ok": false,
+    "task_id": "ops_2795541c0706",
+    "mode": "nexus",
+    "error": "FLASHOPS_NEXUS_AUTHORIZED is not set",
+    "assistant": {
+      "id": 4,
+      "task_id": "ops_2795541c0706",
+      "role": "assistant",
+      "content": "[nexus] FLASHOPS_NEXUS_AUTHORIZED is not set",
+      "ok": false,
+      "lane": "nexus_auto",
+      "model": null,
+      "latency_s": null,
+      "tokens_out": null,
+      "tok_per_s": null,
+      "cost_usd": null,
+      "avoided_usd": null,
+      "created_at": "2026-12-20T01:40:39.724083+00:00",
+      "metadata": {
+        "mode": "nexus",
+        "error": "FLASHOPS_NEXUS_AUTHORIZED is not set",
+        "nexus_skipped": "budget_or_authorization",
+        "fallback_used": false
+      }
+    },
+    "savings": {
+      "local_turns": 1,
+      "local_tokens_out": 4,
+      "local_provider_spend_usd": 0.0,
+      "local_avoided_estimate_usd": 0.00296,
+      "local_reference_usd_per_turn": 0.00296,
+      "nexus_turns": 0,
+      "nexus_tokens_out": 0,
+      "nexus_list_estimate_usd": 0.0,
+      "total_provider_estimate_usd": 0.0,
+      "note": "Local provider spend is $0 on owned hardware (electricity/GPU amortization excluded). Local avoided estimate uses the configurable per-turn reference, not a bill. Nexus list estimate is usage.cost reported by the lane when available, not cash saved."
+    }
+  },
+  "state_after": {
+    "queue": {
+      "counts": {
+        "pending": 0,
+        "leased": 0,
+        "done": 1,
+        "failed": 1
+      },
+      "total_tasks": 2
+    },
+    "lanes": {
+      "local_model": "qwen2.5-coder:7b",
+      "nexus_model": "auto",
+      "nexus_key_present": false,
+      "nexus_authorized": false
+    },
+    "savings": {
+      "local_turns": 1,
+      "local_tokens_out": 4,
+      "local_provider_spend_usd": 0.0,
+      "local_avoided_estimate_usd": 0.00296,
+      "local_reference_usd_per_turn": 0.00296,
+      "nexus_turns": 0,
+      "nexus_tokens_out": 0,
+      "nexus_list_estimate_usd": 0.0,
+      "total_provider_estimate_usd": 0.0,
+      "note": "Local provider spend is $0 on owned hardware (electricity/GPU amortization excluded). Local avoided estimate uses the configurable per-turn reference, not a bill. Nexus list estimate is usage.cost reported by the lane when available, not cash saved."
+    },
+    "messages": [
+      {
+        "role": "user",
+        "ok": true,
+        "lane": null,
+        "model": null,
+        "content": "Responde exactamente: CHAT_LOCAL_OK"
+      },
+      {
+        "role": "assistant",
+        "ok": true,
+        "lane": "local_qwen",
+        "model": "qwen2.5-coder:7b",
+        "content": "CHAT_LOCAL_OK"
+      },
+      {
+        "role": "user",
+        "ok": true,
+        "lane": null,
+        "model": null,
+        "content": "Responde exactamente: CHAT_NEXUS_OK"
+      },
+      {
+        "role": "assistant",
+        "ok": false,
+        "lane": "nexus_auto",
+        "model": null,
+        "content": "[nexus] FLASHOPS_NEXUS_AUTHORIZED is not set"
+      }
+    ]
+  },
+  "notes": [
+    "The chat console is a view over the real SQLite queue and router.",
+    "The local turn reports provider spend $0 and a configurable estimated avoided value of $0.00296; this is not a bill.",
+    "The Nexus mode request failed closed with FLASHOPS_NEXUS_AUTHORIZED is not set and zero cloud calls."
+  ]
+}

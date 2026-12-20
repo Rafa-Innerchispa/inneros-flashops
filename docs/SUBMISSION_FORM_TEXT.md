@@ -1,0 +1,81 @@
+# Submission form texts
+
+Official requirements reviewed on 2026-12-20: one entry per project; public
+GitHub repository link; optional live URL; team/track/tools; one human demo
+video ≤5 min (aim 4); per-builder Nexus Account ID + usage note; two Nexus
+screenshots with Account ID visible and keys/email/billing hidden; social
+profiles; “I'm ready to submit”.
+
+## Project name
+
+**InnerOS FlashOps**
+
+## 180-character project description
+
+> FlashOps turns live alerts into evidence-backed decisions and routes agent tasks local-first in a chat console, with human approval and a hard budget gate before cloud calls.
+
+(174 characters.)
+
+## Team, track and tools
+
+- Team: InnerChispa LLC — Rafael López
+- Track: Startup
+- Model option declared at registration: Nexus Auto — Open weights only
+- Coding agents/tools used during build week: Cursor, Codex CLI, OpenCode
+- Models used in FlashOps measurements: local Qwen3-Coder-30B-A3B-Instruct-AWQ
+  (AMD vLLM), local `qwen2.5-coder:7b` (Intel Ollama live validation), Nexus
+  Auto resolved DeepSeek V4.1 Flash and GLM 5.3 Flash
+
+## Nexus Account ID
+
+`<OWNER_ACCOUNT_ID — enter in the private form only; do not put in public repo>`
+
+## Nexus usage note (specific task)
+
+“During the Fireworks Ultra-fast Buildathon 2026, InnerChispa built InnerOS
+FlashOps: a local-first incident intelligence and agent-task router. We used
+Fireworks Nexus Auto through Cursor, Codex CLI and OpenCode for research,
+implementation and review. In the FlashOps incident demo on 15 December, the
+same real host-telemetry prompt was measured on two lanes: Nexus Auto resolved
+to `deepseek-v4p1-flash-1017-ultrafast` (1.84 s, 142.6 tok/s) and
+`glm-5p3-flash` (2.01–2.41 s, 82.0–93.6 tok/s), while local
+Qwen3-Coder-30B via vLLM handled the routine correlation in 2.44 s at
+64.3 tok/s on owned hardware. On 19 December we confirmed with Fireworks
+support that closed-model figures in Nexus Analytics are list-price estimates,
+not Fireworks charges, and that Fireworks-hosted Nexus Auto turns count
+against the included Nexus Pro usage. FlashOps therefore keeps paid Nexus
+fallback behind an explicit owner gate, key presence and SQLite budget limits.
+No Fireworks Platform prepaid credit was spent in these FlashOps runs.”
+
+## Short usage note (if field is shorter)
+
+“Used Nexus Auto with Cursor/Codex/OpenCode during build week. On a real host
+incident prompt, Nexus Auto resolved DeepSeek V4.1 Flash (1.84 s) and GLM 5.3
+Flash (2.01–2.41 s) for comparison against local Qwen3-Coder-30B (2.44 s at
+64.3 tok/s). FlashOps now routes routine work local-first and gates any paid
+Nexus fallback behind owner authorization and a budget guard.”
+
+## Two required Nexus screenshots (owner must capture)
+
+1. **Analytics → Usage** for build week: dates, total tokens and model names
+   visible; hide API keys, email addresses and billing details.
+2. **Savings** last 7 days: savings and spend visible; Account ID visible; hide
+   keys/email/billing.
+
+Do not reuse a screenshot that exposes a key, email or payment method.
+
+## Social profiles
+
+Add Rafael's LinkedIn/X/Discord or mark not available in the form.
+
+## Demo video
+
+Use [DEMO_SCRIPT.md](DEMO_SCRIPT.md). Human voice only; no AI-generated voice
+or video. Target 4:00, hard stop 5:00.
+
+## Submission status
+
+- Repository prepared as **private staging** at
+  `https://github.com/Rafa-Innerchispa/inneros-flashops` (verify before submit).
+- Public release requires Rafael's explicit approval.
+- Hackathon submission has **not** been sent by the agent.
