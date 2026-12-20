@@ -25,15 +25,18 @@ from urllib.parse import parse_qs, quote, unquote, urlsplit
 from service import auth
 from service.inneros_identity import InnerOSIdentity, bridge_request
 from service.showcase import Handler as StaticHandler, LimitedServer
+from service.surface import capabilities, is_judge, is_production
+from service.tenant_store import TenantStore
+from service import ralfi_orchestrator
 
 STATIC = Path(__file__).resolve().parents[1] / "static"
 COOKIE = "__Host-flashops_live"
-MAX_BODY = 16384
-MAX_PROMPT = 1000
-MAX_TOKENS = 240
-TASK_TTL = 600
-MAX_FILES = 3
-MAX_FILE_BYTES = 5 * 1024 * 1024
+MAX_BODY = 65536
+MAX_PROMPT = 4000
+MAX_TOKENS = 480
+TASK_TTL = 3600
+MAX_FILES = 8
+MAX_FILE_BYTES = 25 * 1024 * 1024
 MAX_FILE_TEXT_TOTAL = 16000
 MAX_HISTORY = 6
 MAX_HISTORY_CHARS = 4000
@@ -45,8 +48,11 @@ FILE_EXTENSIONS = {
     ".html", ".htm", ".css", ".scss", ".sql", ".sh", ".bash", ".ps1", ".java", ".c", ".h",
     ".cpp", ".hpp", ".cs", ".go", ".rs", ".rb", ".php", ".vue", ".svelte", ".toml",
     ".pdf", ".docx",
+    ".jpg", ".jpeg", ".png", ".gif", ".webp", ".bmp", ".heic", ".heif", ".tif", ".tiff",
+    ".mp4", ".webm", ".mov", ".mkv", ".m4v", ".avi",
+    ".mp3", ".m4a", ".wav", ".ogg", ".opus",
 }
-FILE_ACCEPT = ",".join(sorted(FILE_EXTENSIONS))
+FILE_ACCEPT = ",".join(sorted(FILE_EXTENSIONS)) + ",image/*,video/*,audio/*"
 FILE_MIMES = {
     "application/pdf",
     "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
@@ -117,9 +123,13 @@ def public_models():
 def file_type_allowed(name, mime):
     mime = (mime or "application/octet-stream").split(";")[0].strip().lower()
     extension = Path(name).suffix.lower()
-    return (extension in FILE_EXTENSIONS or
-            (mime in FILE_MIMES and mime != "application/octet-stream") or
-            mime.startswith("text/"))
+    if extension in FILE_EXTENSIONS:
+        return True
+    if mime in FILE_MIMES and mime != "application/octet-stream":
+        return True
+    if mime.startswith(("text/", "image/", "video/", "audio/")):
+        return True
+    return False
 
 
 def _local_endpoint(endpoint):
@@ -242,8 +252,9 @@ def _validate_history(value):
 
 
 class LiveManager:
-    def __init__(self, quota_path: Path, infer=local_inference):
+    def __init__(self, quota_path: Path, infer=local_inference, tenants: TenantStore | None = None):
         self.quota_path, self.infer = quota_path, infer
+        self.tenants = tenants
         self.lock = threading.RLock()
         self.tasks, self.sessions, self.ip_windows, self.files = {}, {}, {}, {}
         self.busy = False
@@ -277,7 +288,7 @@ class LiveManager:
     def _reserve(self, kind="text"):
         """Persistent UTC counters, no prompt, IP or response stored on disk."""
         now = datetime.now(timezone.utc)
-        caps = {"text": (20, 100), "voice": (20, 100), "file": (40, 200)}
+        caps = {"text": (120, 2000), "voice": (60, 600), "file": (200, 1200)}
         hour_cap, day_cap = caps.get(kind, caps["text"])
         prefix = "" if kind == "text" else kind + ":"
         windows = ((prefix + now.strftime("hour:%Y-%m-%dT%H"), hour_cap),
@@ -321,10 +332,10 @@ class LiveManager:
             window.append(time.time())
 
     def reserve_media(self, owner, ip):
-        self._reserve_window(owner, ip, "voice", 3)
+        self._reserve_window(owner, ip, "voice", 12)
 
     def reserve_file(self, owner, ip):
-        self._reserve_window(owner, ip, "file", 5)
+        self._reserve_window(owner, ip, "file", 20)
 
     def store_file(self, owner, name, mime, extracted):
         text = str(extracted.get("text") or "")[:12000]
@@ -361,7 +372,21 @@ class LiveManager:
                 out.append(dict(row))
         return out
 
-    def submit(self, owner, prompt, language, ip, context_loader=None, model_id="auto", history=None, files=None):
+    def submit(
+        self,
+        owner,
+        prompt,
+        language,
+        ip,
+        context_loader=None,
+        model_id="auto",
+        history=None,
+        files=None,
+        *,
+        conversation_id=None,
+        use_mcp=False,
+        identity_profile=None,
+    ):
         if model_id not in MODEL_CATALOG:
             raise Denied(400, "model_not_allowed")
         files = files or []
@@ -387,24 +412,45 @@ class LiveManager:
             window = self.ip_windows.setdefault(ip, deque())
             while window and window[0] <= time.time() - 60:
                 window.popleft()
-            if len(window) >= 3:
+            if len(window) >= 20:
                 raise Denied(429, "rate_limit")
             self._reserve("text")
             window.append(time.time())
             task_id = secrets.token_urlsafe(24)
             task = {"id": task_id, "owner": owner, "status": "accepted", "model_id": model_id,
+                    "conversation_id": conversation_id,
                     "created_at": datetime.now(timezone.utc).isoformat(),
                     "expires": time.time() + TASK_TTL,
                     "events": [{"stage": "accepted", "at_ms": 0}],
                     "result": None, "error": None}
             self.tasks[task_id] = task
             self.busy = True
-            threading.Thread(target=self._run,
-                             args=(task_id, prompt.strip(), language, context_loader, model_id, history, files),
-                             daemon=True).start()
+            threading.Thread(
+                target=self._run,
+                args=(task_id, prompt.strip(), language, context_loader, model_id, history, files),
+                kwargs={
+                    "conversation_id": conversation_id,
+                    "use_mcp": use_mcp,
+                    "identity_profile": identity_profile,
+                },
+                daemon=True,
+            ).start()
             return self._public(task)
 
-    def _run(self, task_id, prompt, language, context_loader, model_id, history, files):
+    def _run(
+        self,
+        task_id,
+        prompt,
+        language,
+        context_loader,
+        model_id,
+        history,
+        files,
+        *,
+        conversation_id=None,
+        use_mcp=False,
+        identity_profile=None,
+    ):
         start = time.monotonic()
         with self.lock:
             task = self.tasks[task_id]
@@ -416,17 +462,34 @@ class LiveManager:
                 for row in files
             )[:MAX_FILE_TEXT_TOTAL]
             context = context_loader() if context_loader else None
+            memory_context = ""
+            memory_sources = []
+            memory_backend = None
             if context is not None:
                 with self.lock:
                     task["status"] = "inference"
                     task["events"].append({"stage": "inference", "at_ms": round((time.monotonic() - start) * 1000)})
-                result = self.infer(prompt, language, context=context.get("context") or "",
-                                    model_id=model_id, history=history, file_context=file_context)
-                result["memory_sources"] = context.get("sources") or []
-                result["memory_backend"] = context.get("backend")
-            else:
-                result = self.infer(prompt, language, context="", model_id=model_id,
-                                    history=history, file_context=file_context)
+                memory_context = str(context.get("context") or "")
+                memory_sources = context.get("sources") or []
+                memory_backend = context.get("backend")
+            mcp_token = None
+            if identity_profile and identity_profile.get("token"):
+                mcp_token = identity_profile["token"]
+            result = ralfi_orchestrator.run_turn(
+                infer=self.infer,
+                prompt=prompt,
+                language=language,
+                model_id=model_id,
+                history=history,
+                file_context=file_context,
+                memory_context=memory_context,
+                mcp_token=mcp_token,
+                use_mcp=bool(use_mcp and mcp_token and is_production()),
+            )
+            if memory_sources:
+                result["memory_sources"] = memory_sources
+            if memory_backend:
+                result["memory_backend"] = memory_backend
             if files:
                 result["file_sources"] = [
                     {"name": row["name"], "kind": row["kind"], "chars": row["chars"], "truncated": row["truncated"]}
@@ -438,6 +501,25 @@ class LiveManager:
                 task["events"].append({"stage": "validated", "at_ms": round((time.monotonic() - start) * 1000)})
                 task["result"], task["status"] = result, "completed"
                 task["events"].append({"stage": "completed", "at_ms": round((time.monotonic() - start) * 1000)})
+            if (
+                self.tenants
+                and conversation_id
+                and identity_profile
+                and identity_profile.get("user")
+            ):
+                user = identity_profile["user"]
+                tid, uname = user.get("tenant_id"), user.get("username")
+                if tid and uname:
+                    self.tenants.append_message(conversation_id, tid, uname, "user", prompt)
+                    self.tenants.append_message(
+                        conversation_id,
+                        tid,
+                        uname,
+                        "assistant",
+                        str(result.get("text") or ""),
+                        meta={"model_id": model_id, "mcp": bool(result.get("mcp_tool_calls"))},
+                    )
+                    self.tenants.touch_conversation(conversation_id, tid, uname)
         except Exception:
             with self.lock:
                 reason = "authenticated_context_unavailable" if task["status"] == "memory" else "local_model_unavailable"
@@ -538,9 +620,33 @@ class Handler(StaticHandler):
                     "retention_seconds": TASK_TTL,
                     "models": public_models(),
                     "file_limits": {"max_files": MAX_FILES, "max_bytes": MAX_FILE_BYTES, "accept": FILE_ACCEPT},
+                    "capabilities": capabilities(),
                     "identity": identity.status(owner) if identity else
                     {"authenticated": False, "configured": False, "user": None},
                 }, cookie=owner)
+            elif path == "/api/live/conversations":
+                if not is_production() or not identity or not manager.tenants:
+                    raise Denied(404, "not_found")
+                profile = identity.profile(self.owner())
+                if not profile:
+                    raise Denied(401, "session_required")
+                user = profile["user"]
+                self.json(200, {
+                    "conversations": manager.tenants.list_conversations(
+                        user["tenant_id"], user["username"]
+                    )
+                })
+            elif path.startswith("/api/live/conversations/") and path.endswith("/messages"):
+                if not is_production() or not identity or not manager.tenants:
+                    raise Denied(404, "not_found")
+                profile = identity.profile(self.owner())
+                if not profile:
+                    raise Denied(401, "session_required")
+                user = profile["user"]
+                cid = path[len("/api/live/conversations/") : -len("/messages")].strip("/")
+                self.json(200, {
+                    "messages": manager.tenants.get_messages(cid, user["tenant_id"], user["username"])
+                })
             elif path.startswith("/api/live/tasks/"):
                 self.json(200, manager.get(path.removeprefix("/api/live/tasks/"), self.owner()), head=head)
             elif path in PUBLIC_ASSETS:
@@ -578,7 +684,14 @@ class Handler(StaticHandler):
 
     def do_POST(self):
         path = urlsplit(self.path).path
-        if path not in ("/api/live/tasks", "/api/live/transcribe", "/api/live/speak", "/api/live/files", "/api/auth/logout"):
+        if path not in (
+            "/api/live/tasks",
+            "/api/live/transcribe",
+            "/api/live/speak",
+            "/api/live/files",
+            "/api/live/conversations",
+            "/api/auth/logout",
+        ):
             self.respond(405, b"not available", "text/plain")
             return
         canonical = os.getenv("FLASHOPS_LIVE_ORIGIN", "https://flashops.pcdoctor.ai")
@@ -625,12 +738,34 @@ class Handler(StaticHandler):
                 audio = bridge_request("/speak", data=json.dumps(body).encode())
                 self.respond(200, audio, "audio/wav")
                 return
-            if not isinstance(body, dict) or set(body) - {"prompt", "language", "with_memory", "model", "history", "file_ids"}:
+            if path == "/api/live/conversations":
+                if not is_production() or not identity or not self.server.manager.tenants:
+                    raise Denied(404, "not_found")
+                profile = identity.profile(owner)
+                if not profile:
+                    raise Denied(401, "session_required")
+                user = profile["user"]
+                title = body.get("title") if isinstance(body, dict) else ""
+                conv = self.server.manager.tenants.create_conversation(
+                    user["tenant_id"], user["username"], str(title or "")
+                )
+                self.json(201, conv)
+                return
+            if not isinstance(body, dict) or set(body) - {
+                "prompt", "language", "with_memory", "with_mcp", "model", "history", "file_ids", "conversation_id"
+            }:
                 raise Denied(400, "fields")
             if not isinstance(body.get("language", "es"), str):
                 raise Denied(400, "language")
             if not isinstance(body.get("with_memory", False), bool):
                 raise Denied(400, "memory_flag")
+            if not isinstance(body.get("with_mcp", False), bool):
+                raise Denied(400, "mcp_flag")
+            conversation_id = body.get("conversation_id")
+            if conversation_id is not None and (
+                not isinstance(conversation_id, str) or len(conversation_id) > 64
+            ):
+                raise Denied(400, "conversation_id")
             model_id = body.get("model", "auto")
             if not isinstance(model_id, str) or model_id not in MODEL_CATALOG:
                 raise Denied(400, "model_not_allowed")
@@ -647,14 +782,36 @@ class Handler(StaticHandler):
             if not prompt.strip():
                 prompt = "Analiza los archivos adjuntos y resume los puntos clave."
             loader = None
+            profile = identity.profile(owner) if identity else None
             if body.get("with_memory"):
-                profile = identity.profile(owner) if identity else None
-                if not profile or not profile["user"].get("memory_allowed"):
+                if is_judge() or not profile or not profile["user"].get("memory_allowed"):
                     raise Denied(403, "memory_login_required")
                 loader = lambda: json.loads(bridge_request("/memory", data=json.dumps({"query": prompt}).encode(),
                                                            token=profile["token"]))
-            task = self.server.manager.submit(owner, prompt, body.get("language", "es"), ip,
-                                               context_loader=loader, model_id=model_id, history=history, files=files)
+            if body.get("with_mcp"):
+                if is_judge() or not profile or not profile["user"].get("mcp_allowed"):
+                    raise Denied(403, "mcp_login_required")
+            if profile and self.server.manager.tenants and profile.get("user"):
+                user = profile["user"]
+                self.server.manager.tenants.ensure_user(
+                    user.get("tenant_id") or f"user_{user.get('username')}",
+                    user.get("username") or "",
+                    subject=str(user.get("username") or ""),
+                    display_name=str(user.get("name") or ""),
+                )
+            task = self.server.manager.submit(
+                owner,
+                prompt,
+                body.get("language", "es"),
+                ip,
+                context_loader=loader,
+                model_id=model_id,
+                history=history,
+                files=files,
+                conversation_id=conversation_id,
+                use_mcp=bool(body.get("with_mcp")),
+                identity_profile=profile,
+            )
             self.json(202, task)
         except Denied as exc:
             self.json(exc.status, {"error": exc.code})
@@ -675,8 +832,9 @@ class Handler(StaticHandler):
 def serve():
     data = Path(os.getenv("FLASHOPS_LIVE_DATA", str(Path.home() / ".local/state/flashops-live")))
     server = LimitedServer(("127.0.0.1", 18792), Handler)
-    server.manager = LiveManager(data / "quota.sqlite3")
-    server.identity = InnerOSIdentity()
+    tenants = TenantStore(data / "tenants.sqlite3") if is_production() else None
+    server.manager = LiveManager(data / "quota.sqlite3", tenants=tenants)
+    server.identity = None if is_judge() else InnerOSIdentity()
 
     def cleanup():
         while True:

@@ -4,7 +4,8 @@ let lang="es", busy=false, ready=false, elapsedTimer=null, mic=null;
 let identity={authenticated:false,configured:false,user:null};
 let models=[], selectedModel="auto", autoVoice=false, effectsPaused=false;
 let recorder=null, mediaStream=null, chunks=[], recordingStarted=0, recording=false;
-let attachments=[], history=[], fileLimits={max_files:3,max_bytes:5242880,accept:""};
+let attachments=[], history=[], fileLimits={max_files:8,max_bytes:26214400,accept:""};
+let capabilities={surface:"judge"}, conversationId=null;
 
 const strings={
   es:{
@@ -32,6 +33,8 @@ const strings={
     truncated:"Respuesta limitada para proteger los recursos de esta demo pública.",read:"Escuchar respuesta",copy:"Copiar",
     trace:"Ver ejecución y medidas reales",traceNote:"Medido en esta consulta. No es una reproducción ni una garantía de rendimiento. El gasto de proveedor local excluye energía, hardware y operación.",
     inputNode:"Voz y texto",memoryNode:"Memoria InnerOS",checkNode:"Verificación",memoryLabel:"Memoria InnerOS",
+    mcpLabel:"Herramientas InnerOS (MCP)",mcpOn:"MCP activo: correo, ops y capacidades autorizadas.",
+    mcpLogin:"Inicia sesión para usar herramientas InnerOS.",mcpNeed:"Tu sesión no incluye permiso MCP.",
     identityAnon:"Modo público: sin memoria ni identidad. Consultas generales con modelos locales.",identityLogin:"Entrar con InnerOS",
     identityReady:"Sesión InnerOS: {name}. Puedes marcar Memoria InnerOS para consultar contexto autorizado.",
     identityLoggedOut:"Sesión cerrada. La memoria privada quedó bloqueada.",identityUnavailable:"El acceso InnerOS no está disponible ahora. La consulta general sigue funcionando sin memoria.",
@@ -76,6 +79,8 @@ const strings={
     truncated:"Output capped to protect this public demo's resources.",read:"Read aloud",copy:"Copy",
     trace:"Inspect actual execution and measurements",traceNote:"Measured for this request. Not a replay or a performance guarantee. Local provider spend excludes hardware, power and operations.",
     inputNode:"Voice & text",memoryNode:"InnerOS memory",checkNode:"Validation",memoryLabel:"InnerOS memory",
+    mcpLabel:"InnerOS tools (MCP)",mcpOn:"MCP enabled: mail, ops and authorized capabilities.",
+    mcpLogin:"Sign in to use InnerOS tools.",mcpNeed:"Your session lacks MCP permission.",
     identityAnon:"Public mode: no memory or identity. General questions with local models.",identityLogin:"Sign in with InnerOS",
     identityReady:"InnerOS session: {name}. You may check InnerOS memory for authorized context.",
     identityLoggedOut:"Signed out. Private memory is locked again.",identityUnavailable:"InnerOS sign-in is unavailable now. General questions still work without memory.",
@@ -171,9 +176,14 @@ function renderIdentity(){
   $("logout").hidden=!on;
   $("useMemory").disabled=!on||busy;
   if(!on)$("useMemory").checked=false;
+  const mcpOk=capabilities.mcp_inneros&&on&&user.mcp_allowed;
+  $("mcpWrap").hidden=!capabilities.mcp_inneros;
+  $("useMcp").disabled=!mcpOk||busy;
+  if(!mcpOk)$("useMcp").checked=false;
   $("identityNote").textContent=on?(user.memory_allowed?t("identityReady").replace("{name}",user.name):t("memoryNeed")):
     identity.configured?t("identityAnon"):t("identityUnavailable");
   $("useMemory").title=on?(user.memory_allowed?t("memoryOn"):t("memoryNeed")):t("memoryLogin");
+  $("useMcp").title=mcpOk?t("mcpOn"):t("mcpLogin");
 }
 function setBusy(value){
   busy=value;
@@ -186,6 +196,7 @@ function setBusy(value){
   $("logout").disabled=value;
   $("newChat").disabled=value;
   $("useMemory").disabled=value||!identity.authenticated;
+  $("useMcp").disabled=value||!identity.authenticated||!capabilities.mcp_inneros;
   document.querySelectorAll("[data-example]").forEach(button=>button.disabled=value);
 }
 function formatBytes(n){
@@ -386,7 +397,8 @@ async function run(event){
   elapsedTimer=setInterval(()=>{$("elapsed").textContent=((Date.now()-start)/1000).toFixed(1)+" s";},100);
   try{
     let task=await request("/api/live/tasks",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({
-      prompt,language:lang,with_memory:$("useMemory").checked,model:modelAtSend,history:history.slice(-6),file_ids:fileIds
+      prompt,language:lang,with_memory:$("useMemory").checked,with_mcp:$("useMcp").checked,
+      model:modelAtSend,history:history.slice(-6),file_ids:fileIds,conversation_id:conversationId
     })});
     atom(task.status);status(task.status);
     let polls=0;
@@ -414,10 +426,17 @@ async function run(event){
     status(key,true);atom("failed");
   }finally{clearInterval(elapsedTimer);setBusy(false);if(!recording)$("prompt").focus({preventScroll:true});}
 }
-function resetConversation(){
+async function resetConversation(){
   $("conversation").replaceChildren();$("conversation").scrollTop=0;history=[];attachments=[];renderAttachments();
   document.body.classList.remove("chat-active");$("newChat").hidden=true;
   $("prompt").value="";updateCount();$("voiceNote").hidden=true;status("idle");atom("idle");
+  conversationId=null;
+  if(capabilities.persist_chats&&identity.authenticated){
+    try{
+      const conv=await request("/api/live/conversations",{method:"POST",headers:{"Content-Type":"application/json"},body:"{}"});
+      conversationId=conv.id;
+    }catch(_){}
+  }
   window.scrollTo({top:0,behavior:effectsPaused?"auto":"smooth"});
   if(ready)$("prompt").focus();
 }
@@ -507,7 +526,10 @@ async function boot(){
     const session=await request("/api/live/session");
     models=session.models||[];fileLimits=session.file_limits||fileLimits;
     $("fileInput").accept=fileLimits.accept||"";
-    identity=session.identity||identity;ready=true;setBusy(false);
+    identity=session.identity||identity;
+    capabilities=session.capabilities||capabilities;
+    if(capabilities.surface==="judge"){$("login").hidden=true;}
+    ready=true;setBusy(false);
     document.body.classList.add("ready");renderModels();renderIdentity();applyMotion();status("idle");
     if(new URLSearchParams(location.search).get("login")==="failed"){
       note("loginFailed");history.replaceState({},"","/");

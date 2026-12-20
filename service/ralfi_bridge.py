@@ -22,7 +22,10 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 AUDIO_TYPES = {"audio/webm", "audio/ogg", "audio/mp4", "audio/wav", "audio/x-wav"}
 MAX_AUDIO = 2 * 1024 * 1024
-MAX_FILE = 5 * 1024 * 1024
+MAX_FILE = 25 * 1024 * 1024
+VIDEO_MAX_SECONDS = int(os.getenv("RALFI_VIDEO_MAX_SECONDS", "30"))
+IMAGE_EXTENSIONS = {".jpg", ".jpeg", ".png", ".gif", ".webp", ".bmp", ".heic", ".heif", ".tif", ".tiff"}
+VIDEO_EXTENSIONS = {".mp4", ".webm", ".mov", ".mkv", ".m4v", ".avi"}
 MAX_FILE_TEXT = 12000
 TEXT_EXTENSIONS = {
     ".txt", ".md", ".markdown", ".csv", ".tsv", ".json", ".jsonl", ".xml", ".yaml", ".yml",
@@ -116,8 +119,95 @@ def _extract_docx(raw):
     return "\n".join(parts)
 
 
+def _vision_describe(raw, mime):
+    import base64
+
+    model = os.getenv("RALFI_VISION_MODEL", "llava:7b")
+    url = os.getenv("RALFI_VISION_URL", "http://127.0.0.1:11434/api/chat")
+    payload = json.dumps(
+        {
+            "model": model,
+            "stream": False,
+            "messages": [
+                {
+                    "role": "user",
+                    "content": "Describe esta imagen en español en pocas frases, solo hechos visibles.",
+                    "images": [base64.standard_b64encode(raw).decode()],
+                }
+            ],
+        }
+    ).encode()
+    req = urllib.request.Request(url, payload, {"Content-Type": "application/json"})
+    with urllib.request.urlopen(req, timeout=120) as response:
+        data = json.loads(response.read(512 * 1024))
+    msg = (data.get("message") or {}).get("content") or ""
+    if not str(msg).strip():
+        raise ValueError("empty_vision")
+    return str(msg).strip()
+
+
+def _video_context(raw, name):
+    with tempfile.TemporaryDirectory(prefix="ralfi-vid-") as temp:
+        source = Path(temp) / "input.bin"
+        source.write_bytes(raw)
+        audio = subprocess.run(
+            [
+                "/usr/bin/ffmpeg",
+                "-nostdin",
+                "-hide_banner",
+                "-loglevel",
+                "error",
+                "-i",
+                str(source),
+                "-t",
+                str(VIDEO_MAX_SECONDS),
+                "-vn",
+                "-ar",
+                "16000",
+                "-ac",
+                "1",
+                "-f",
+                "wav",
+                "pipe:1",
+            ],
+            capture_output=True,
+            timeout=90,
+            check=True,
+        ).stdout
+        frame = Path(temp) / "frame.jpg"
+        subprocess.run(
+            [
+                "/usr/bin/ffmpeg",
+                "-nostdin",
+                "-hide_banner",
+                "-loglevel",
+                "error",
+                "-i",
+                str(source),
+                "-t",
+                "2",
+                "-vframes",
+                "1",
+                str(frame),
+            ],
+            capture_output=True,
+            timeout=60,
+            check=True,
+        )
+        parts = [f"Video: {name}"]
+        if len(audio) >= 16000:
+            tr = transcribe(audio, "audio/wav")
+            parts.append("Audio/transcripción: " + tr.get("text", ""))
+        if frame.is_file():
+            try:
+                parts.append("Frame: " + _vision_describe(frame.read_bytes(), "image/jpeg"))
+            except Exception:
+                parts.append("Frame: (visión local no disponible)")
+        return "\n".join(parts), "Vídeo"
+
+
 def extract_file(raw, mime, raw_name):
-    """Extract plain text locally from bounded text, code, PDF or DOCX uploads."""
+    """Extract plain text locally from bounded text, code, PDF, DOCX, image or short video."""
     name = _safe_name(raw_name)
     mime = (mime or "application/octet-stream").split(";")[0].strip().lower()
     if not raw or len(raw) > MAX_FILE:
@@ -138,6 +228,14 @@ def extract_file(raw, mime, raw_name):
     elif extension == ".docx" or mime == DOCX_MIME:
         text = _extract_docx(raw)
         kind = "DOCX"
+    elif mime.startswith("image/") or extension in IMAGE_EXTENSIONS:
+        try:
+            text = _vision_describe(raw, mime)
+        except Exception as exc:
+            text = f"[Imagen {name}, {len(raw)} bytes; visión local: {type(exc).__name__}]"
+        kind = "Imagen"
+    elif mime.startswith("video/") or extension in VIDEO_EXTENSIONS:
+        text, kind = _video_context(raw, name)
     elif mime.startswith("text/") or mime in TEXT_MIMES or extension in TEXT_EXTENSIONS:
         if b"\x00" in raw[:2048]:
             raise ValueError("binary_file_not_text")
@@ -148,7 +246,8 @@ def extract_file(raw, mime, raw_name):
             ".cs", ".go", ".rs", ".rb", ".php", ".vue", ".svelte",
         } else "Texto"
     else:
-        raise ValueError("unsupported_file_type")
+        text = f"[Archivo {name} tipo {mime}, {len(raw)} bytes; sin extractor textual]"
+        kind = "Binario"
     text = text.replace("\r\n", "\n").replace("\r", "\n").strip()
     if not text:
         raise ValueError("empty_file")

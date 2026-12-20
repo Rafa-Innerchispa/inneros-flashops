@@ -71,10 +71,19 @@ class InnerOSIdentity:
         if (not username or user.get("sub") != "user_" + username or
                 "ralfia:read" not in scopes):
             raise auth.AuthError("inneros_read_permission_required", 403)
-        return {"token": token, "expires": time.time() + min(3600, max(60, int(tokens.get("expires_in", 900)))),
-                "user": {"name": str(user.get("name") or username)[:100],
-                         "username": username, "provider": "InnerOS",
-                         "memory_allowed": "ralfia:memory:read" in scopes}}
+        tenant_id = str(user.get("org_id") or user.get("tenant_id") or f"user_{username}").strip()[:64]
+        return {
+            "token": token,
+            "expires": time.time() + min(3600, max(60, int(tokens.get("expires_in", 900)))),
+            "user": {
+                "name": str(user.get("name") or username)[:100],
+                "username": username,
+                "tenant_id": tenant_id,
+                "provider": "InnerOS",
+                "memory_allowed": "ralfia:memory:read" in scopes,
+                "mcp_allowed": "ralfia:read" in scopes,
+            },
+        }
 
     def finish(self, code, state, headers, owner):
         profile = auth.finish_login(code, state, headers, exchange=self.exchange)
@@ -108,6 +117,6 @@ def bridge_request(path, *, data, token=None, mime="application/json", headers=N
     request_headers.update(headers or {})
     port = 18795 if path == "/memory" else 18794
     req = urllib.request.Request(f"http://127.0.0.1:{port}" + path, data, request_headers)
-    with urllib.request.urlopen(req, timeout=100) as response:
-        raw = response.read(3 * 1024 * 1024)
+    with urllib.request.urlopen(req, timeout=180) as response:
+        raw = response.read(30 * 1024 * 1024)
     return raw

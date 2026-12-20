@@ -67,7 +67,7 @@
       <form id="askForm">
         <div class="attachment-tray" id="attachmentTray" hidden></div>
         <label class="sr-only" for="prompt" data-t="promptLabel">Tu pregunta</label>
-        <textarea id="prompt" name="prompt" maxlength="1000" rows="2" placeholder="Escribe o pulsa Voz para hablar…" required></textarea>
+        <textarea id="prompt" name="prompt" maxlength="4000" rows="2" placeholder="Escribe o pulsa Voz para hablar…" required></textarea>
         <div class="composer-actions">
           <div class="input-tools">
             <button type="button" id="attachBtn" class="tool-btn" title="Adjuntar PDF, DOCX, texto o código" data-t="attach">Adjuntar</button>
@@ -75,7 +75,8 @@
             <button type="button" id="mic" class="tool-btn" title="Grabar con Whisper local" aria-label="Grabar voz">Voz</button>
             <select id="modelSelect" class="model-select" aria-label="Modelo local"></select>
             <label class="memory-option"><input type="checkbox" id="useMemory" disabled> <span data-t="memoryLabel">Memoria InnerOS</span></label>
-            <span id="count">0 / 1000</span>
+            <label class="memory-option" id="mcpWrap" hidden><input type="checkbox" id="useMcp" disabled> <span data-t="mcpLabel">Herramientas InnerOS (MCP)</span></label>
+            <span id="count">0 / 4000</span>
           </div>
           <button class="submit" id="submit" type="submit"><span data-t="ask">Consultar</span><span aria-hidden="true">↗</span></button>
         </div>
