@@ -44,7 +44,8 @@ Nexus. Las reglas existentes de `private_context_requires_local_model` se conser
 2. Onboarding e invitación de usuarios; identidad Google/InnerOS ligada al tenant.
 3. Conector Notion por tenant con OAuth/token cifrado propio; nunca usar el token
    global de InnerChispa para clientes.
-4. Enforzar cuotas Nexus/local por tenant y por mes; el esquema ya guarda límites.
+4. ~~Enforzar cuotas Nexus/local por tenant y por mes~~ — implementado y probado
+   el 20 dic 2026; ver [ENTITLEMENTS_ENFORCEMENT.md](ENTITLEMENTS_ENFORCEMENT.md).
 5. Ciclo de vida: active, pending, suspended, cancelled y grace period.
 6. UI de administración de tenants y prueba de aislamiento con dos clientes reales.
 7. Respaldos cifrados replicados en AWS S3 y Google Cloud Storage.

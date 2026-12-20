@@ -19,7 +19,7 @@ import urllib.error
 import urllib.request
 from collections import deque
 from contextlib import closing
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from urllib.parse import parse_qs, quote, unquote, urlsplit
 
@@ -578,6 +578,77 @@ class LiveManager:
             visitor_hour.append(time.time())
             visitor_day.append(time.time())
 
+    def _entitlement_window(self, user, provider):
+        """Return the private usage bucket for an authenticated tenant user.
+
+        Admin/owner access is not capped. Anonymous judge traffic and legacy
+        tenants without an entitlement row keep their existing behavior.
+        New tenants only use a product while the lifecycle status is active.
+        Guest trial users receive a small daily allowance, never company data.
+        """
+        if not isinstance(user, dict):
+            return None
+        role = user.get("role")
+        tenant_id = str(user.get("tenant_id") or "").strip()[:64]
+        if not tenant_id or role == "admin":
+            return None
+        now = datetime.now(timezone.utc)
+        if role == "guest":
+            try:
+                limit = max(0, int(os.getenv("RALFI_TRIAL_DAILY_MESSAGES", "15")))
+            except ValueError:
+                limit = 15
+            if limit <= 0:
+                raise Denied(429, "trial_daily_limit")
+            key = "trial:" + tenant_id + ":" + now.strftime("%Y-%m-%d")
+            self._check_usage(key, limit, "trial_daily_limit")
+            return key
+        if role not in {"tenant_admin", "employee", "installer"}:
+            return None
+        entitlement = self.tenants.get_entitlements(tenant_id) if self.tenants else user.get("entitlements")
+        if not entitlement:
+            return None
+        if entitlement.get("status") != "active":
+            raise Denied(403, "entitlement_inactive")
+        if provider == "nexus":
+            limit = int(entitlement.get("nexus_monthly_limit") or 0)
+            code, lane = "nexus_quota", "nexus"
+        else:
+            limit = int(entitlement.get("local_monthly_limit") or 0)
+            code, lane = "tenant_quota", "local"
+        key = "tenant:" + tenant_id + ":" + now.strftime("%Y-%m") + ":" + lane
+        if limit <= 0:
+            raise Denied(429, code)
+        self._check_usage(key, limit, code)
+        return key
+
+    def _check_usage(self, key, limit, code):
+        self.quota_path.parent.mkdir(parents=True, exist_ok=True)
+        with closing(sqlite3.connect(str(self.quota_path), timeout=3)) as conn, conn:
+            conn.execute(
+                "CREATE TABLE IF NOT EXISTS tenant_usage "
+                "(period TEXT PRIMARY KEY, calls INTEGER NOT NULL, updated_at TEXT NOT NULL)"
+            )
+            row = conn.execute("SELECT calls FROM tenant_usage WHERE period=?", (key,)).fetchone()
+            if row and row[0] >= limit:
+                raise Denied(429, code)
+
+    def _commit_usage(self, key):
+        if not key:
+            return
+        now = datetime.now(timezone.utc)
+        with closing(sqlite3.connect(str(self.quota_path), timeout=3)) as conn, conn:
+            conn.execute("BEGIN IMMEDIATE")
+            conn.execute(
+                "INSERT INTO tenant_usage(period,calls,updated_at) VALUES(?,1,?) "
+                "ON CONFLICT(period) DO UPDATE SET calls=calls+1, updated_at=excluded.updated_at",
+                (key, now.isoformat()),
+            )
+            conn.execute(
+                "DELETE FROM tenant_usage WHERE updated_at < ?",
+                ((now - timedelta(days=40)).isoformat(),),
+            )
+
     def revoke(self, owner):
         with self.lock:
             self.sessions.pop(owner, None)
@@ -720,11 +791,15 @@ class LiveManager:
                 window.popleft()
             if len(window) >= (20 if PRODUCTION else 3):
                 raise Denied(429, "rate_limit")
+            active_user = identity_profile.get("user") if identity_profile else None
+            provider = MODEL_CATALOG[model_id].get("provider", "local")
+            usage_key = self._entitlement_window(active_user, provider)
             if MODEL_CATALOG[model_id].get("provider") == "nexus":
                 if not nexus_available():
                     raise Denied(400, "model_not_allowed")
                 self._reserve_nexus(ip)
             self._reserve("text")
+            self._commit_usage(usage_key)
             window.append(time.time())
             task_id = secrets.token_urlsafe(24)
             task = {"id": task_id, "owner": owner, "status": "accepted", "model_id": model_id,

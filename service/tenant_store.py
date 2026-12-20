@@ -106,7 +106,7 @@ CREATE INDEX IF NOT EXISTS idx_entitlements_external_ref
   ON tenant_entitlements(external_ref);
 """
 
-ROLES = {"admin", "tenant_admin", "employee", "guest"}
+ROLES = {"admin", "tenant_admin", "employee", "installer", "guest"}
 
 
 def _utc() -> str:
@@ -488,19 +488,25 @@ class TenantStore:
             }
 
         existing = self.find_user(email) or self.find_user(username)
-        if existing and existing.get("status") == "approved" and existing.get("role") in {"employee", "tenant_admin"}:
-            return {
-                "username": existing["username"],
-                "name": existing.get("display_name") or existing["username"],
-                "email": existing.get("email") or email,
-                "provider": provider,
-                "role": existing["role"],
-                "tenant_id": existing["tenant_id"],
-                "is_admin": False,
-                "memory_allowed": False,
-                "mcp_allowed": False,
-                "entitlements": self.get_entitlements(existing["tenant_id"]),
-            }
+        if existing and existing.get("status") == "approved" and existing.get("role") in {"employee", "tenant_admin", "installer"}:
+            entitlements = self.get_entitlements(existing["tenant_id"])
+            # Tenants provisioned before entitlements existed keep their access.
+            # Once a lifecycle record exists, only an active plan is allowed to
+            # enter the company tenant; suspended/cancelled users fall through
+            # to the isolated trial guest below and never see tenant data.
+            if entitlements is None or entitlements.get("status") == "active":
+                return {
+                    "username": existing["username"],
+                    "name": existing.get("display_name") or existing["username"],
+                    "email": existing.get("email") or email,
+                    "provider": provider,
+                    "role": existing["role"],
+                    "tenant_id": existing["tenant_id"],
+                    "is_admin": False,
+                    "memory_allowed": False,
+                    "mcp_allowed": False,
+                    "entitlements": entitlements,
+                }
 
         identity_key = email or username or subject
         guest_tenant = "guest_" + hashlib.sha256(identity_key.encode("utf-8")).hexdigest()[:16]
@@ -843,7 +849,7 @@ class TenantStore:
             if not username:
                 continue
             user = self.get_user(tenant_id, username)
-            if not user or user.get("role") not in {"employee", "admin"}:
+            if not user or user.get("role") not in {"employee", "installer", "admin"}:
                 raise ValueError("assignee_not_in_tenant")
             cleaned.append(username)
         cleaned = sorted(set(cleaned))
