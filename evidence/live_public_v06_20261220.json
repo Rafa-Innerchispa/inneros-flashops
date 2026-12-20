@@ -1,0 +1,60 @@
+{
+  "date_utc": "2026-12-20",
+  "release": "v0.6",
+  "public_url": "https://flashops.pcdoctor.ai/",
+  "rollback_release": "v0.5",
+  "cloud_calls": 0,
+  "provider_spend_usd": 0,
+  "browser": {
+    "public_page_loaded": true,
+    "inneros_login_link_visible": true,
+    "anonymous_memory_disabled": true,
+    "local_qwen_answer_visible": true,
+    "ui_elapsed_seconds": 1.5,
+    "local_audio_played": true,
+    "local_audio_duration_seconds": 11.551927
+  },
+  "loopback_live_endpoint": {
+    "model": "Qwen3-Coder-30B · local",
+    "output_tokens": 44,
+    "inference_ms": 749,
+    "tokens_per_second": 58.7,
+    "stages": ["accepted", "inference", "validated", "completed"]
+  },
+  "voice": {
+    "input_engine": "Whisper local · faster-whisper small",
+    "input_bridge_seconds": 4.893,
+    "input_base_engine_seconds_reference": 3.148,
+    "input_note": "Synthetic Spanish WAV; small recognized Ralfi better than base, with minor word error; no cloud speech service.",
+    "output_engine": "Piper local es_ES-sharvard-medium",
+    "output_live_endpoint_bytes": 126508,
+    "output_bridge_bytes": 189996,
+    "output_format": "RIFF WAV PCM 16-bit mono 22050 Hz"
+  },
+  "oauth_memory_controlled_e2e": {
+    "callback_status": 302,
+    "session_rotated": true,
+    "identity_authenticated": true,
+    "memory_allowed": true,
+    "token_exposed_to_browser": false,
+    "task_stages": ["accepted", "memory", "inference", "validated", "completed"],
+    "memory_backend": "InnerOS canonical daily_memory",
+    "memory_source_count": 4,
+    "private_context_exposed_in_task": false,
+    "logout_authenticated_after": false,
+    "test_access_tokens_revoked": 1,
+    "test_refresh_tokens_revoked": 1
+  },
+  "tests": {
+    "offline_unittest_count": 87,
+    "offline_unittest_result": "OK",
+    "node_check": "OK",
+    "compileall": "OK",
+    "git_diff_check": "OK"
+  },
+  "pending": [
+    "Physical microphone permission and human speech in the remote browser were not exercised in the automated session.",
+    "Automatic Vultr/Nexus conversational failover is not implemented; Vultr rollback remains intact.",
+    "Fireworks buildathon form remains draft; Rafael must review and record the human video before any submission."
+  ]
+}

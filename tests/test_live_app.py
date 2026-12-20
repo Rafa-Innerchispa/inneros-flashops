@@ -10,8 +10,11 @@ from contextlib import closing
 from datetime import datetime, timezone
 from pathlib import Path
 from unittest import mock
+from urllib.parse import parse_qs, urlsplit
 
+from service import auth
 from service import live_app
+from service.inneros_identity import InnerOSIdentity
 from service.showcase import LimitedServer
 
 
@@ -19,6 +22,70 @@ def fake_infer(prompt, language):
     return {"text": "test reply", "tokens_out": 3, "latency_ms": 2,
             "tokens_per_second": 1500, "model": "test stub, not measured inference",
             "provider_calls_cloud": 0, "provider_spend_usd": 0}
+
+
+class FakeIdentity:
+    def __init__(self):
+        self.profiles = {}
+
+    def begin(self):
+        return ("https://auth.pcdoctor.ai/authorize?state=test",
+                "flashops_oauth_flow=fake; Path=/api/auth; HttpOnly; SameSite=Lax; Secure")
+
+    def finish(self, code, state, headers, owner):
+        if code != "good" or state != "ok":
+            raise auth.AuthError("oauth_browser_binding_failed", 400)
+        self.profiles[owner] = {
+            "token": "PRIVATE_ACCESS_TOKEN",
+            "expires": time.time() + 600,
+            "user": {"name": "Rafael", "username": "rafagye", "provider": "InnerOS",
+                     "memory_allowed": True},
+        }
+
+    def profile(self, owner):
+        return self.profiles.get(owner)
+
+    def status(self, owner):
+        profile = self.profile(owner)
+        return {"configured": True, "authenticated": bool(profile),
+                "user": profile["user"] if profile else None}
+
+    def logout(self, owner):
+        self.profiles.pop(owner, None)
+
+
+class InnerOSIdentityTests(unittest.TestCase):
+    def test_begin_uses_innerauth_public_url_and_memory_scopes(self):
+        env = {
+            "FLASHOPS_SESSION_SECRET": "s" * 40,
+            "FLASHOPS_OIDC_CLIENT_ID": "flashops-client",
+            "FLASHOPS_OIDC_REDIRECT_URI": "https://flashops.pcdoctor.ai/api/auth/callback",
+            "FLASHOPS_INNERAUTH_PUBLIC_URL": "https://auth.pcdoctor.ai",
+            "FLASHOPS_OIDC_SCOPES": "openid profile email ralfia:read ralfia:memory:read ralfia:private_memory",
+        }
+        with mock.patch.dict(os.environ, env, clear=False):
+            url, cookie = InnerOSIdentity().begin()
+        parsed = urlsplit(url)
+        query = parse_qs(parsed.query)
+        self.assertEqual((parsed.scheme, parsed.netloc, parsed.path),
+                         ("https", "auth.pcdoctor.ai", "/authorize"))
+        self.assertEqual(query["client_id"], ["flashops-client"])
+        self.assertIn("ralfia:memory:read", query["scope"][0])
+        self.assertEqual(query["code_challenge_method"], ["S256"])
+        self.assertIn("flashops_oauth_flow=", cookie)
+        self.assertIn("Secure", cookie)
+
+    def test_begin_rejects_untrusted_authorization_base(self):
+        env = {
+            "FLASHOPS_SESSION_SECRET": "s" * 40,
+            "FLASHOPS_OIDC_CLIENT_ID": "flashops-client",
+            "FLASHOPS_OIDC_REDIRECT_URI": "https://flashops.pcdoctor.ai/api/auth/callback",
+            "FLASHOPS_INNERAUTH_PUBLIC_URL": "https://evil.example",
+        }
+        with mock.patch.dict(os.environ, env, clear=False):
+            with self.assertRaises(auth.AuthError) as exc:
+                InnerOSIdentity().begin()
+        self.assertEqual(exc.exception.code, "inneros_auth_url_invalid")
 
 
 class LiveManagerTests(unittest.TestCase):
@@ -114,6 +181,40 @@ class LiveManagerTests(unittest.TestCase):
                     live_app.local_inference("test", "es")
                 call.assert_not_called()
 
+    def test_authenticated_memory_is_explicit_and_emits_source(self):
+        def infer(prompt, language, context=""):
+            result = fake_infer(prompt, language)
+            result["seen_context"] = context
+            return result
+        self.manager.infer = infer
+        row = self.wait(self.manager.submit(
+            self.owner, "test", "es", "memory-ip",
+            context_loader=lambda: {"context": "authorized private context",
+                                    "sources": [{"id": "m1", "title": "Test memory"}],
+                                    "backend": "canonical test backend"}))
+        self.assertEqual(row["status"], "completed")
+        self.assertEqual([e["stage"] for e in row["events"]],
+                         ["accepted", "memory", "inference", "validated", "completed"])
+        self.assertEqual(row["result"]["seen_context"], "authorized private context")
+        self.assertEqual(row["result"]["memory_sources"][0]["id"], "m1")
+
+    def test_failed_memory_loader_never_calls_model(self):
+        self.manager.infer = mock.Mock(side_effect=AssertionError("model must not run"))
+        row = self.wait(self.manager.submit(
+            self.owner, "test", "es", "memory-ip", context_loader=mock.Mock(side_effect=RuntimeError("private"))))
+        self.assertEqual(row["status"], "failed")
+        self.assertEqual(row["error"], "authenticated_context_unavailable")
+        self.manager.infer.assert_not_called()
+
+    def test_voice_quota_is_separate_from_text(self):
+        self.manager.reserve_media(self.owner, "voice-ip")
+        row = self.wait(self.manager.submit(self.owner, "text still works", "es", "voice-ip"))
+        self.assertEqual(row["status"], "completed")
+        with closing(sqlite3.connect(self.manager.quota_path)) as conn:
+            keys = [row[0] for row in conn.execute("SELECT period FROM quota")]
+        self.assertTrue(any(k.startswith("voice:hour:") for k in keys))
+        self.assertTrue(any(k.startswith("hour:") for k in keys))
+
 
 class LiveHTTPTests(unittest.TestCase):
     def setUp(self):
@@ -134,6 +235,14 @@ class LiveHTTPTests(unittest.TestCase):
         conn.request(method, path, body=body, headers=headers or {})
         res = conn.getresponse()
         out = res.status, dict(res.headers), res.read()
+        conn.close()
+        return out
+
+    def req_all(self, path, method="GET", body=None, headers=None):
+        conn = http.client.HTTPConnection("127.0.0.1", self.server.server_port, timeout=4)
+        conn.request(method, path, body=body, headers=headers or {})
+        res = conn.getresponse()
+        out = res.status, dict(res.headers), res.headers.get_all("Set-Cookie") or [], res.read()
         conn.close()
         return out
 
@@ -183,6 +292,102 @@ class LiveHTTPTests(unittest.TestCase):
             code, headers, _ = self.req(path)
             self.assertEqual(code, 200)
             self.assertIn("connect-src 'self'", headers["Content-Security-Policy"])
+            self.assertIn("media-src 'self' blob:", headers["Content-Security-Policy"])
+
+    def test_memory_requires_authenticated_identity(self):
+        cookie = self.session()
+        body = json.dumps({"prompt": "test", "language": "es", "with_memory": True})
+        code, _, raw = self.req("/api/live/tasks", "POST", body,
+                                {"Cookie": cookie, "Content-Type": "application/json"})
+        self.assertEqual(code, 403)
+        self.assertEqual(json.loads(raw)["error"], "memory_login_required")
+
+    def test_local_transcription_and_voice_return_audio(self):
+        cookie = self.session()
+        with mock.patch.object(live_app, "bridge_request", return_value=b'{"text":"hola Ralfi","local":true}') as bridge:
+            code, _, raw = self.req("/api/live/transcribe", "POST", b"fake-webm",
+                                    {"Cookie": cookie, "Content-Type": "audio/webm"})
+        self.assertEqual(code, 200)
+        self.assertEqual(json.loads(raw)["text"], "hola Ralfi")
+        self.assertEqual(bridge.call_args.kwargs["data"], b"fake-webm")
+        with mock.patch.object(live_app, "bridge_request", return_value=b"RIFFtestwav"):
+            code, headers, raw = self.req("/api/live/speak", "POST", json.dumps({"text": "hola"}),
+                                          {"Cookie": cookie, "Content-Type": "application/json"})
+        self.assertEqual(code, 200)
+        self.assertEqual(headers["Content-Type"], "audio/wav")
+        self.assertEqual(raw, b"RIFFtestwav")
+
+    def test_voice_rejects_wrong_type_and_anonymous(self):
+        code, _, _ = self.req("/api/live/transcribe", "POST", b"x", {"Content-Type": "audio/webm"})
+        self.assertEqual(code, 401)
+        code, _, _ = self.req("/api/live/transcribe", "POST", b"x",
+                              {"Cookie": self.session(), "Content-Type": "text/plain"})
+        self.assertEqual(code, 415)
+
+    def test_oauth_callback_rotates_session_and_logout_blocks_memory(self):
+        identity = FakeIdentity()
+        self.server.identity = identity
+        old_cookie = self.session()
+        code, _, cookies, _ = self.req_all(
+            "/api/auth/callback?code=good&state=ok", headers={"Cookie": old_cookie})
+        self.assertEqual(code, 302)
+        new_cookies = [cookie.split(";", 1)[0] for cookie in cookies
+                       if cookie.startswith("__Host-flashops_live=")]
+        self.assertEqual(len(new_cookies), 1)
+        new_cookie = new_cookies[0]
+        self.assertNotEqual(new_cookie, old_cookie)
+        self.assertTrue(any(cookie.startswith("flashops_oauth_flow=;") for cookie in cookies))
+
+        status, _, raw = self.req("/api/live/session", headers={"Cookie": new_cookie})
+        self.assertEqual(status, 200)
+        session = json.loads(raw)
+        self.assertTrue(session["identity"]["authenticated"])
+        self.assertEqual(session["identity"]["user"]["name"], "Rafael")
+        self.assertNotIn("PRIVATE_ACCESS_TOKEN", json.dumps(session))
+        self.assertNotIn("token", session["identity"])
+
+        status, _, raw = self.req("/api/live/session", headers={"Cookie": old_cookie})
+        self.assertFalse(json.loads(raw)["identity"]["authenticated"])
+
+        status, _, cookies, _ = self.req_all("/api/auth/logout", "POST", headers={"Cookie": new_cookie})
+        self.assertEqual(status, 200)
+        logged_out = [cookie.split(";", 1)[0] for cookie in cookies
+                      if cookie.startswith("__Host-flashops_live=")][0]
+        self.assertNotEqual(logged_out, new_cookie)
+        status, _, raw = self.req("/api/live/session", headers={"Cookie": logged_out})
+        self.assertFalse(json.loads(raw)["identity"]["authenticated"])
+
+    def test_authenticated_memory_stays_server_side_and_returns_sources(self):
+        identity = FakeIdentity()
+        self.server.identity = identity
+        cookie = self.session()
+        identity.profiles[cookie.removeprefix("__Host-flashops_live=")] = {
+            "token": "PRIVATE_ACCESS_TOKEN",
+            "expires": time.time() + 600,
+            "user": {"name": "Rafael", "username": "rafagye", "memory_allowed": True},
+        }
+        self.server.manager.infer = lambda prompt, language, context="": {
+            **fake_infer(prompt, language), "context_present": bool(context)
+        }
+        memory = {"context": "PRIVATE_MEMORY_BODY", "sources": [{"id": "m1", "title": "FlashOps release"}],
+                  "backend": "canonical daily_memory"}
+        with mock.patch.object(live_app, "bridge_request", return_value=json.dumps(memory).encode()) as bridge:
+            code, _, raw = self.req(
+                "/api/live/tasks", "POST",
+                json.dumps({"prompt": "test", "language": "es", "with_memory": True}),
+                {"Cookie": cookie, "Content-Type": "application/json"})
+            self.assertEqual(code, 202)
+            task = json.loads(raw)
+            for _ in range(150):
+                if task["status"] in ("completed", "failed"):
+                    break
+                _, _, raw = self.req("/api/live/tasks/" + task["id"], headers={"Cookie": cookie})
+                task = json.loads(raw)
+        self.assertEqual(task["status"], "completed")
+        self.assertEqual(bridge.call_args.kwargs["token"], "PRIVATE_ACCESS_TOKEN")
+        self.assertTrue(task["result"]["context_present"])
+        self.assertEqual(task["result"]["memory_sources"][0]["id"], "m1")
+        self.assertNotIn("PRIVATE_MEMORY_BODY", json.dumps(task))
 
 
 if __name__ == "__main__":

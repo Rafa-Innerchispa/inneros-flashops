@@ -2,13 +2,21 @@
 
 ## Scope
 
-**v0.5 live deployment:** `service.live_app` adds bounded anonymous local
-inference on the public root. It has no private tools, files, customer memory,
-provider keys or paid fallback. Visitor tasks are session-isolated and expire
-from RAM; only aggregate quotas persist. Limits: one concurrent request,
-240 output tokens, 3/IP/minute, 20/hour and 100/day globally. See
-[current live boundaries](docs/LIVE_WORKSPACE.md).
-The original read-only surface below remains at `/evidence`.
+**v0.6 live deployment:** `service.live_app` exposes Ralfi IA over bounded
+local Qwen, local Whisper transcription and local Piper speech. Anonymous
+visitors have no memory. After InnerAuth OAuth2 code + PKCE S256 login, the
+server may read authorized InnerOS memory through a private loopback bridge
+only when the user explicitly enables **Memoria InnerOS**. Access tokens stay
+in server process memory and never reach browser JSON or cookies. The bridge
+independently enforces the registered surface client ID, `ralfia:read`,
+`ralfia:memory:read`, an approved profile and owner-only
+`ralfia:private_memory`. Public tools, files, shell execution, provider keys
+and paid fallback remain disabled. Visitor tasks are session-isolated and
+expire from RAM; only aggregate text/voice quotas persist. Limits: one
+concurrent text request, 240 output tokens, separate text/voice quotas of
+3/IP/minute, 20/hour and 100/day, 2 MB audio uploads decoded to at most 45 s.
+See [current live boundaries](docs/LIVE_WORKSPACE.md). The original read-only
+surface below remains at `/evidence`.
 
 **v0.4 public deployment:** The published product experience is a separate
 read-only process (`service.showcase`), not the operational server below.

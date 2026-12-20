@@ -223,7 +223,13 @@ def verify_state(state: str) -> bool:
     return _unsign(state or "", kind="oauth_state") is not None
 
 
-def authorize_url(state: str | None = None, verifier: str | None = None) -> str:
+def authorize_url(
+    state: str | None = None,
+    verifier: str | None = None,
+    *,
+    auth_url: str | None = None,
+    scopes: str | None = None,
+) -> str:
     cfg = oidc_settings()
     if not cfg["client_id"] or not cfg["redirect_uri"]:
         raise AuthError("oauth_not_configured", 503)
@@ -231,7 +237,7 @@ def authorize_url(state: str | None = None, verifier: str | None = None) -> str:
         "client_id": cfg["client_id"],
         "redirect_uri": cfg["redirect_uri"],
         "response_type": "code",
-        "scope": cfg["scopes"],
+        "scope": scopes or cfg["scopes"],
         "state": state or new_state(),
         "access_type": "online",
         "prompt": "select_account",
@@ -239,7 +245,7 @@ def authorize_url(state: str | None = None, verifier: str | None = None) -> str:
     if verifier:
         params["code_challenge"] = _b64e(hashlib.sha256(verifier.encode("ascii")).digest())
         params["code_challenge_method"] = "S256"
-    return f"{cfg['auth_url']}?{urllib.parse.urlencode(params)}"
+    return f"{auth_url or cfg['auth_url']}?{urllib.parse.urlencode(params)}"
 
 
 def _flow_cookie(value: str, max_age: int) -> str:
@@ -247,18 +253,22 @@ def _flow_cookie(value: str, max_age: int) -> str:
     return cookie + ("; Secure" if _cookie_secure() else "")
 
 
-def begin_login() -> tuple[str, str]:
+def begin_login(
+    *,
+    auth_url: str | None = None,
+    scopes: str | None = None,
+) -> tuple[str, str]:
     state, verifier = new_state(), secrets.token_urlsafe(48)
     flow = _sign({"kind": "browser_flow", "state": state, "verifier": verifier,
                   "exp": int(time.time()) + STATE_TTL_S})
-    return authorize_url(state, verifier), _flow_cookie(flow, STATE_TTL_S)
+    return authorize_url(state, verifier, auth_url=auth_url, scopes=scopes), _flow_cookie(flow, STATE_TTL_S)
 
 
 def clear_flow_cookie() -> str:
     return _flow_cookie("", 0)
 
 
-def finish_login(code: str, state: str, headers: Mapping[str, str]) -> dict[str, Any]:
+def finish_login(code: str, state: str, headers: Mapping[str, str], *, exchange=None) -> dict[str, Any]:
     """Browser-bound, expiring authorization code + PKCE; consume before exchange."""
     flow = _unsign(_cookies(headers.get("Cookie", "")).get(FLOW_COOKIE, ""),
                    kind="browser_flow")
@@ -278,7 +288,7 @@ def finish_login(code: str, state: str, headers: Mapping[str, str]) -> dict[str,
         if len(_CONSUMED_STATES) >= 4096:
             raise AuthError("oauth_capacity_reached", 503)
         _CONSUMED_STATES[fingerprint] = now + STATE_TTL_S
-    return exchange_code(code, state, verifier=verifier)
+    return (exchange or exchange_code)(code, state, verifier=verifier)
 
 
 def _http_json(url: str, *, data: bytes | None = None, headers: dict[str, str] | None = None) -> dict[str, Any]:

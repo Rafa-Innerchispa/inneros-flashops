@@ -4,12 +4,14 @@
 
 Fireworks Ultra-fast Buildathon 2026 · Startup track · InnerChispa LLC
 
-**[Ask local Qwen live](https://flashops.pcdoctor.ai/)** —
-Español / English. Write a question and receive a newly generated answer from
-owned local hardware, with real per-request timing and token measurements.
-No public shell, customer data, paid cloud fallback or private tools.
-The previous recorded walkthrough is preserved at `/evidence`.
-See [Live workspace, boundaries and measured run](docs/LIVE_WORKSPACE.md).
+**[Talk to Ralfi IA live](https://flashops.pcdoctor.ai/)** —
+Español / English. Write or record a question; local Qwen answers from owned
+hardware with real per-request timing and token measurements. The page can
+transcribe locally with Whisper, reply with local Piper speech and, after
+InnerAuth login plus explicit opt-in, read authorized InnerOS memory. No public
+shell, customer data, paid cloud fallback or private tools. The previous
+recorded walkthrough is preserved at `/evidence`.
+See [Live workspace, voice, identity and measured runs](docs/LIVE_WORKSPACE.md).
 The private `/chat` workspace now has a minimal v0.4 product view with
 technical controls behind **Detalles**. See
 [Public experience and trust boundaries](docs/PUBLIC_EXPERIENCE.md).
@@ -20,10 +22,11 @@ hardware. A host mutation cannot run until a human approves the current
 snapshot. A paid cloud lane cannot run unless the task, owner, key and budget
 all allow it.
 
-> **Status:** hackathon prototype and reproducible buildathon export. The local
-> demo is not wired to InnerOS production. An optional OIDC/Google gate is
-> included for shared deployments; keep `FLASHOPS_AUTH_MODE=off` only on an
-> isolated local demo. See
+> **Status:** hackathon prototype and reproducible buildathon export. The
+> public Ralfi IA workspace is wired to the existing InnerAuth identity plane
+> and, only after explicit login/opt-in, to the canonical InnerOS memory read
+> path. It still has no operational tools or production mutation access.
+> See
 > [Limitations](docs/LIMITATIONS.md) and [Security](SECURITY.md).
 
 ## What is in the build
@@ -33,8 +36,9 @@ all allow it.
 | **Incident pipeline** | Live host telemetry → alerts → local/cloud correlation → JSON hypothesis → human approval receipt → bounded remediation → before/after host verification | 15 Dec 2026 AMD receipts; 19 Dec live telemetry + local correlation on Intel; server-gate tests |
 | **Local-first ops router** | SQLite task queue → exclusive lease → local Qwen lane → validation → done/failed → stale-lease recovery | 18 Dec Challenge 03 run; 19/20 Dec live Ollama task; offline lifecycle demo |
 | **Budget guard** | Fail-closed Nexus gate: task opt-in + `FLASHOPS_NEXUS_AUTHORIZED=1` + key + daily/monthly/call limits + kill switch | Unit tests; real blocked fallback run; Fireworks support clarification |
-| **Chat Ops front-end** | `/chat`: animated glass task console over the same SQLite queue and router; modes Local, Auto (local → Nexus) and Nexus explicit; voice dictation + speech output; live lane/model/latency/token/cost cards; local-vs-Nexus savings view | Live AMD Qwen chat UI run; 71 offline tests |
-| **OAuth / shared-deploy gate** | Optional OIDC authorization-code login compatible with Google or InnerAuth endpoints; signed HttpOnly session cookie, verified-email allowlist, signed state, Origin checks, fail-closed APIs when required | Auth unit + server-gate tests |
+| **Ralfi IA live workspace** | Public root: local Qwen text, browser recording → private Whisper small local bridge, local Piper WAV output, InnerAuth OAuth PKCE login and explicit authorized-memory read; task-reactive atom with real server stages | Public browser smoke; 44 tokens / 749 ms / 0 cloud; Whisper small 4.89 s; OAuth + memory E2E; 87 offline tests |
+| **Chat Ops front-end** | `/chat`: animated glass task console over the same SQLite queue and router; modes Local, Auto (local → Nexus) and Nexus explicit; voice dictation + speech output; live lane/model/latency/token/cost cards; local-vs-Nexus savings view | Live AMD Qwen chat UI run; offline suite |
+| **OAuth / shared-deploy gate** | Optional OIDC authorization-code login compatible with Google or InnerAuth endpoints; signed HttpOnly session cookie, verified-email allowlist, signed state, PKCE S256, session rotation and Origin checks | Auth unit + server-gate tests; real InnerAuth + authorized-memory E2E on the live workspace |
 | **Evidence** | JSON receipts for approval and remediation; SQLite results; redacted measured evidence | `evidence/`, [Measured evidence](docs/MEASURED_EVIDENCE.md) |
 | **Demo** | `/` incident console, `/chat` task chat, `/ops` queue/budget dashboard, CLI, offline deterministic lifecycle demo | 71 offline tests; live local runs |
 
@@ -318,7 +322,7 @@ src/flashops/        queue, budget, router, recovery, metrics, chat, ops_cli,
 service/             lanes, telemetry, bounded fault, incident/ops/chat API server
 static/              / incident console, /chat task chat, /ops dashboard
 scripts/             offline lifecycle demo, opt-in lane benchmark
-tests/               71 offline tests (unittest)
+tests/               87 offline tests (unittest)
 evidence/            redacted measured outputs
 docs/                architecture, timeline/provenance, economics, rubric map,
                      measured evidence, demo script, submission text, limits
@@ -330,7 +334,7 @@ docs/                architecture, timeline/provenance, economics, rubric map,
 - [Architecture](docs/ARCHITECTURE.md)
 - [Front-end, voice and OAuth](docs/FRONTEND_OAUTH.md)
 - [Public experience and trust boundaries](docs/PUBLIC_EXPERIENCE.md)
-- [Live local-Qwen workspace (v0.5)](docs/LIVE_WORKSPACE.md)
+- [Ralfi IA live workspace (v0.6)](docs/LIVE_WORKSPACE.md)
 - [Technologies](docs/TECHNOLOGIES.md)
 - [Measured evidence](docs/MEASURED_EVIDENCE.md)
 - [Timeline and provenance](docs/TIMELINE_PROVENANCE.md)
