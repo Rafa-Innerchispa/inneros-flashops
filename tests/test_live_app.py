@@ -450,6 +450,16 @@ class LiveHTTPTests(unittest.TestCase):
         self.assertEqual(code, 200)
         self.assertEqual(json.loads(raw)["totals"]["total"], 80.5)
 
+        with mock.patch.object(live_app, "is_production", return_value=True), \
+             mock.patch.object(live_app, "_mcp_token_for", return_value="owner-token"):
+            code, _, raw = self.req(
+                "/api/live/invoice/draft", "POST",
+                json.dumps({"persona_id": "p1", "producto_id": "prod1", "dry_run": True,
+                            "document_type": "FAC"}), headers,
+            )
+        self.assertEqual(code, 403)
+        self.assertEqual(json.loads(raw)["error"], "fiscal_invoice_locked")
+
     def test_live_static_csp_and_archive_remain_available(self):
         for path in ("/", "/live.js", "/live.css", "/evidence"):
             code, headers, _ = self.req(path)

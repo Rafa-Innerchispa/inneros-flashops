@@ -17,7 +17,7 @@ class BillingWorkflowTests(unittest.TestCase):
                     "description": "Soporte mensual",
                     "quantity": 2,
                     "unit_price": 35,
-                    "iva_pct": 15,
+                    "iva_pct": 12,
                     "document_type": "COT",
                     "confidence": 0.93,
                 }),
@@ -27,43 +27,60 @@ class BillingWorkflowTests(unittest.TestCase):
         self.assertEqual(parsed["customer_query"], "ACME S.A.")
         self.assertEqual(parsed["quantity"], 2.0)
         self.assertEqual(parsed["unit_price"], 35.0)
-        self.assertEqual(parsed["iva_pct"], 15)
+        self.assertIsNone(parsed["iva_pct_suggestion"])
         self.assertEqual(parsed["document_type"], "COT")
         self.assertEqual(parsed["confidence"], 0.93)
 
     def test_search_customers_and_items_use_contifico_capabilities(self):
         customer_payload = {
             "ok": True,
-            "customers": [
-                {"persona_id": "p1", "razon_social": "ACME S.A.", "ruc": "099", "email": "a@b.c"}
-            ],
+            "capability_id": "contifico.customer.search.v1",
+            "status": "COMPLETED",
+            "result": {
+                "ok": True,
+                "customers": [
+                    {"persona_id": "p1", "razon_social": "ACME S.A.", "ruc": "099", "email": "a@b.c"}
+                ],
+            },
         }
         item_payload = {
             "ok": True,
-            "local_catalog": {
-                "items": [
-                    {"contifico_product_id": "prod1", "name": "Soporte remoto", "unit_price": 35}
-                ]
+            "capability_id": "contifico.item.search.v1",
+            "status": "COMPLETED",
+            "result": {
+                "ok": True,
+                "local_catalog": {
+                    "items": [
+                        {"contifico_product_id": "prod1", "name": "Soporte remoto", "unit_price": 35}
+                    ]
+                },
+                "api_items": [],
             },
-            "api_items": [],
         }
         with mock.patch.object(mcp_jsonrpc, "call_tool", return_value=json.dumps(customer_payload)) as call:
             customers = billing_workflow.search_customers("owner-token", "ACME")
         self.assertEqual(customers["customers"][0]["persona_id"], "p1")
-        self.assertEqual(call.call_args.args[1], "contifico.customer.search.v1")
+        self.assertEqual(call.call_args.args[1], "capability_invoke")
+        self.assertEqual(call.call_args.args[2]["capability_id"], "contifico.customer.search.v1")
         with mock.patch.object(mcp_jsonrpc, "call_tool", return_value=json.dumps(item_payload)) as call:
             items = billing_workflow.search_items("owner-token", "soporte")
         self.assertEqual(items["items"][0]["producto_id"], "prod1")
         self.assertEqual(items["items"][0]["unit_price"], 35.0)
-        self.assertEqual(call.call_args.args[1], "contifico.item.search.v1")
+        self.assertEqual(call.call_args.args[1], "capability_invoke")
+        self.assertEqual(call.call_args.args[2]["capability_id"], "contifico.item.search.v1")
 
     def test_preview_cot_uses_dry_run_and_calculates_totals(self):
         provider = {
             "ok": True,
-            "dry_run": True,
-            "document_type": "COT",
-            "payload": {"tipo_documento": "COT"},
-            "totals": {"subtotal": 70, "iva_15": 10.5, "total": 80.5},
+            "capability_id": "contifico.invoice.draft.v1",
+            "status": "COMPLETED",
+            "result": {
+                "ok": True,
+                "dry_run": True,
+                "document_type": "COT",
+                "payload": {"tipo_documento": "COT"},
+                "totals": {"subtotal": 70, "iva_15": 10.5, "total": 80.5},
+            },
         }
         with mock.patch.object(mcp_jsonrpc, "call_tool", return_value=json.dumps(provider)) as call:
             result = billing_workflow.preview_invoice(
@@ -72,7 +89,7 @@ class BillingWorkflowTests(unittest.TestCase):
             )
         self.assertTrue(result["dry_run"])
         self.assertEqual(result["totals"]["total"], 80.5)
-        self.assertTrue(call.call_args.args[2]["dry_run"])
+        self.assertTrue(call.call_args.args[2]["parameters"]["dry_run"])
         self.assertNotIn("payload", result)
 
     def test_create_requires_confirmation_and_never_returns_pos_payload(self):
@@ -84,10 +101,15 @@ class BillingWorkflowTests(unittest.TestCase):
         self.assertEqual(exc.exception.code, "invoice_confirmation_required")
         provider = {
             "ok": True,
-            "document_id": "doc1",
-            "document_number": "0001",
-            "estado": "P",
-            "payload_sent": {"pos": "SECRET_POS_TOKEN"},
+            "capability_id": "contifico.invoice.draft.v1",
+            "status": "COMPLETED",
+            "result": {
+                "ok": True,
+                "document_id": "doc1",
+                "document_number": "0001",
+                "estado": "P",
+                "payload_sent": {"pos": "SECRET_POS_TOKEN"},
+            },
         }
         with mock.patch.object(mcp_jsonrpc, "call_tool", return_value=json.dumps(provider)):
             result = billing_workflow.create_document(
@@ -106,6 +128,27 @@ class BillingWorkflowTests(unittest.TestCase):
                 document_type="FAC", confirm=True,
             )
         self.assertEqual(exc.exception.code, "fiscal_owner_approval_required")
+
+    def test_missing_or_unconfirmed_tax_rate_is_rejected(self):
+        with self.assertRaises(billing_workflow.BillingError) as exc:
+            billing_workflow.preview_invoice(
+                "owner-token", persona_id="p1", producto_id="prod1",
+                description="Soporte", quantity=1, unit_price=10, iva_pct=None,
+            )
+        self.assertEqual(exc.exception.code, "iva_invalid")
+
+    def test_item_search_preserves_contifico_tax_metadata(self):
+        provider = {
+            "ok": True,
+            "capability_id": "contifico.item.search.v1",
+            "status": "COMPLETED",
+            "result": {"ok": True, "local_catalog": {"items": [
+                {"contifico_product_id": "prod1", "name": "Soporte", "unit_price": 10, "porcentaje_iva": 15}
+            ]}, "api_items": []},
+        }
+        with mock.patch.object(mcp_jsonrpc, "call_tool", return_value=json.dumps(provider)):
+            items = billing_workflow.search_items("owner-token", "soporte")
+        self.assertEqual(items["items"][0]["iva_pct"], 15)
 
     def test_nexus_response_measures_external_transfer_bytes(self):
         payload = {

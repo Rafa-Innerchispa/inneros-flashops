@@ -11,6 +11,7 @@ let promptMax=1000;
 let historyLimit={max_messages:6,max_chars:4000};
 let projects=[], savedConversations=[], activeProjectId=null;
 let invoiceCandidates={customers:[],items:[]}, invoicePreviewData=null;
+let invoiceIdempotencyKey=null;
 
 const strings={
   es:{
@@ -78,7 +79,7 @@ const strings={
     personaDescPublic:"Voz curada: estratégica, directa, exigente con el detalle y centrada en evidencia.",
     personaDescOwner:"Voz pública + guía privada del fundador. Los detalles privados nunca se exponen.",
     quotaLoginCta:"Iniciar sesión en Ralfi IA →",
-    invoiceBtn:"Facturar",invoiceTitle:"Facturación Contifico",invoiceHint:"Dicta o escribe la solicitud, revisa los datos y confirma. Primero se crea un borrador COT; la factura fiscal FAC queda bloqueada hasta aprobación explícita.",invoiceParse:"Interpretar dictado",invoiceSearch:"Buscar cliente y producto",invoiceCustomer:"Cliente",invoiceItem:"Producto o servicio",invoiceDescription:"Descripción",invoiceQuantity:"Cantidad",invoicePrice:"Precio unitario",invoiceIva:"IVA %",invoiceDocType:"Tipo de documento",invoicePreview:"Preparar borrador",invoiceConfirmLabel:"Confirmo que los datos son correctos",invoiceCreate:"Crear COT en Contifico",invoiceResult:"Resultado",invoiceCotOnly:"Modo seguro: solo borrador COT no fiscal.",invoiceFiscalBlocked:"FAC fiscal requiere aprobación del owner y bandera del servidor.",invoiceSelectCustomer:"Selecciona cliente…",invoiceSelectItem:"Selecciona producto…",invoiceNoPrompt:"Dicta o escribe primero la solicitud de factura.",invoiceParseError:"No se pudo interpretar la solicitud. Ajusta los campos manualmente.",invoiceSearchError:"No se pudo buscar en Contifico.",invoicePreviewError:"No se pudo preparar el borrador.",invoiceCreateError:"No se pudo crear el borrador en Contifico.",invoiceCreated:"Borrador COT creado en Contifico.",invoiceMeasureBefore:"Antes tardaba (min)",invoiceMeasureAfter:"Ahora tardo (min)",invoiceSaveOutcome:"Guardar medición",invoiceOutcomeSaved:"Medición de factura guardada.",invoiceOutcomeInvalid:"Ingresa minutos entre 0 y 10080.",invoiceOutcomeError:"No se pudo guardar la medición.",
+    invoiceBtn:"Facturar",invoiceTitle:"Facturación Contifico",invoiceHint:"Dicta o escribe la solicitud, revisa los datos y confirma. Primero se crea un borrador COT; la factura fiscal FAC queda bloqueada hasta aprobación explícita.",invoiceParse:"Interpretar dictado",invoiceSearch:"Buscar cliente y producto",invoiceCustomer:"Cliente",invoiceItem:"Producto o servicio",invoiceDescription:"Descripción",invoiceQuantity:"Cantidad",invoicePrice:"Precio unitario",invoiceIva:"IVA confirmado en Contifico",invoiceIvaSelect:"Selecciona tarifa confirmada…",invoiceTaxRequired:"Selecciona la tarifa IVA confirmada para este producto. La IA no la elige.",invoiceCustomerNoMatch:"No se encontró un cliente con ese nombre. Confirma el cliente destinatario o usa su RUC/cédula.",invoiceItemNoMatch:"No se encontró el producto. Revisa el nombre o ingresa el ID de Contifico.",invoiceDocType:"Tipo de documento",invoicePreview:"Preparar borrador",invoiceConfirmLabel:"Confirmo que los datos son correctos",invoiceCreate:"Crear COT en Contifico",invoiceResult:"Resultado",invoiceCotOnly:"Modo seguro: solo borrador COT no fiscal.",invoiceFiscalBlocked:"FAC fiscal requiere aprobación del owner y bandera del servidor.",invoiceSelectCustomer:"Selecciona cliente…",invoiceSelectItem:"Selecciona producto…",invoiceNoPrompt:"Dicta o escribe primero la solicitud de factura.",invoiceParseError:"No se pudo interpretar la solicitud. Ajusta los campos manualmente.",invoiceSearchError:"No se pudo buscar en Contifico.",invoicePreviewError:"No se pudo preparar el borrador.",invoiceCreateError:"No se pudo crear el borrador en Contifico.",invoiceCreated:"Borrador COT creado en Contifico.",invoiceMeasureBefore:"Antes tardaba (min)",invoiceMeasureAfter:"Ahora tardo (min)",invoiceSaveOutcome:"Guardar medición",invoiceOutcomeSaved:"Medición de factura guardada.",invoiceOutcomeInvalid:"Ingresa minutos entre 0 y 10080.",invoiceOutcomeError:"No se pudo guardar la medición.",
     projectsBtn:"Proyectos",projectsTitle:"Proyectos y chats",projectNameLabel:"Nombre del proyecto",projectDescriptionLabel:"Descripción del proyecto",projectCreate:"Crear proyecto",activeProjectLabel:"Proyecto activo",projectNone:"Sin proyecto",projectsListTitle:"Mis proyectos",projectsEmpty:"Aún no hay proyectos en tu tenant.",chatsListTitle:"Chats guardados",chatsEmpty:"Aún no hay chats guardados.",projectsNote:"Los chats se guardan por usuario y tenant en SQLite. Un proyecto agrupa conversaciones y conserva su contexto.",projectCreated:"Proyecto creado y activado.",project_name:"Escribe un nombre para el proyecto.",project_not_found:"El proyecto ya no está disponible.",project_id:"Proyecto inválido.",conversationLoadError:"No se pudo cargar la conversación.",conversationsLoadError:"No se pudieron cargar los chats guardados.",projectsLoadError:"No se pudieron cargar los proyectos.",projectOpen:"Abrir",chatOpen:"Retomar",chatCurrent:"Actual",contextInfo:"Contexto: últimos {m} mensajes / {c} caracteres",historyRestored:"Conversación recuperada."
   },
   en:{
@@ -146,7 +147,7 @@ const strings={
     personaDescPublic:"Curated voice: strategic, direct, detail-demanding and evidence-centered.",
     personaDescOwner:"Public voice + private founder guidance. Private details are never exposed.",
     quotaLoginCta:"Sign in to Ralfi IA →",
-    invoiceBtn:"Invoice",invoiceTitle:"Contifico invoicing",invoiceHint:"Dictate or type the request, review the fields, and confirm. This first mode creates a non-fiscal COT draft; fiscal FAC remains blocked until explicit approval.",invoiceParse:"Interpret dictation",invoiceSearch:"Search customer and product",invoiceCustomer:"Customer",invoiceItem:"Product or service",invoiceDescription:"Description",invoiceQuantity:"Quantity",invoicePrice:"Unit price",invoiceIva:"VAT %",invoiceDocType:"Document type",invoicePreview:"Prepare draft",invoiceConfirmLabel:"I confirm the data is correct",invoiceCreate:"Create COT in Contifico",invoiceResult:"Result",invoiceCotOnly:"Safe mode: non-fiscal COT draft only.",invoiceFiscalBlocked:"Fiscal FAC requires owner approval and the server flag.",invoiceSelectCustomer:"Select customer…",invoiceSelectItem:"Select product…",invoiceNoPrompt:"Dictate or type the invoice request first.",invoiceParseError:"Could not interpret the request. Adjust the fields manually.",invoiceSearchError:"Could not search Contifico.",invoicePreviewError:"Could not prepare the draft.",invoiceCreateError:"Could not create the Contifico draft.",invoiceCreated:"COT draft created in Contifico.",invoiceMeasureBefore:"Before it took (min)",invoiceMeasureAfter:"Now it takes (min)",invoiceSaveOutcome:"Save measurement",invoiceOutcomeSaved:"Invoice measurement saved.",invoiceOutcomeInvalid:"Enter minutes between 0 and 10080.",invoiceOutcomeError:"Could not save the measurement.",
+    invoiceBtn:"Invoice",invoiceTitle:"Contifico invoicing",invoiceHint:"Dictate or type the request, review the fields, and confirm. This first mode creates a non-fiscal COT draft; fiscal FAC remains blocked until explicit approval.",invoiceParse:"Interpret dictation",invoiceSearch:"Search customer and product",invoiceCustomer:"Customer",invoiceItem:"Product or service",invoiceDescription:"Description",invoiceQuantity:"Quantity",invoicePrice:"Unit price",invoiceIva:"VAT rate confirmed in Contifico",invoiceIvaSelect:"Select confirmed rate…",invoiceTaxRequired:"Select the VAT rate confirmed for this item. AI does not choose it.",invoiceCustomerNoMatch:"No customer found. Confirm the bill-to customer or search by RUC/ID.",invoiceItemNoMatch:"No product found. Check the name or enter the Contifico product ID.",invoiceDocType:"Document type",invoicePreview:"Prepare draft",invoiceConfirmLabel:"I confirm the data is correct",invoiceCreate:"Create COT in Contifico",invoiceResult:"Result",invoiceCotOnly:"Safe mode: non-fiscal COT draft only.",invoiceFiscalBlocked:"Fiscal FAC requires owner approval and the server flag.",invoiceSelectCustomer:"Select customer…",invoiceSelectItem:"Select product…",invoiceNoPrompt:"Dictate or type the invoice request first.",invoiceParseError:"Could not interpret the request. Adjust the fields manually.",invoiceSearchError:"Could not search Contifico.",invoicePreviewError:"Could not prepare the draft.",invoiceCreateError:"Could not create the Contifico draft.",invoiceCreated:"COT draft created in Contifico.",invoiceMeasureBefore:"Before it took (min)",invoiceMeasureAfter:"Now it takes (min)",invoiceSaveOutcome:"Save measurement",invoiceOutcomeSaved:"Invoice measurement saved.",invoiceOutcomeInvalid:"Enter minutes between 0 and 10080.",invoiceOutcomeError:"Could not save the measurement.",
     projectsBtn:"Projects",projectsTitle:"Projects & chats",projectNameLabel:"Project name",projectDescriptionLabel:"Project description",projectCreate:"Create project",activeProjectLabel:"Active project",projectNone:"No project",projectsListTitle:"My projects",projectsEmpty:"No projects in your tenant yet.",chatsListTitle:"Saved chats",chatsEmpty:"No saved chats yet.",projectsNote:"Chats are stored per user and tenant in SQLite. A project groups conversations and keeps their context.",projectCreated:"Project created and activated.",project_name:"Enter a project name.",project_not_found:"That project is no longer available.",project_id:"Invalid project.",conversationLoadError:"Could not load the conversation.",conversationsLoadError:"Could not load saved chats.",projectsLoadError:"Could not load projects.",projectOpen:"Open",chatOpen:"Resume",chatCurrent:"Current",contextInfo:"Context: last {m} messages / {c} characters",historyRestored:"Conversation restored."
   }
 };
@@ -540,13 +541,15 @@ function fillInvoiceForm(data){
   $("invoiceDescription").value=data.description||data.item_query||"";
   $("invoiceQuantity").value=data.quantity||1;
   $("invoiceUnitPrice").value=data.unit_price||0;
-  $("invoiceIva").value=String([0,12,15].includes(Number(data.iva_pct))?Number(data.iva_pct):15);
+  // A model's tax guess is never an authorized fiscal setting. Only carry an
+  // observed product rate from Contifico, otherwise require explicit selection.
+  $("invoiceIva").value="";
   $("invoiceDocType").value="COT";
   $("invoicePersonaId").value="";$("invoiceProductoId").value="";
   $("invoiceCustomerSelect").replaceChildren(new Option(t("invoiceSelectCustomer"),""));
   $("invoiceItemSelect").replaceChildren(new Option(t("invoiceSelectItem"),""));
   $("invoiceConfirm").checked=false;$("invoiceResult").hidden=true;$("invoiceOutcome").hidden=true;
-  invoiceCandidates={customers:[],items:[]};invoicePreviewData=null;
+  invoiceCandidates={customers:[],items:[]};invoicePreviewData=null;invoiceIdempotencyKey=null;
 }
 async function parseInvoicePrompt(){
   const prompt=$("prompt").value.trim();
@@ -572,6 +575,7 @@ function renderInvoiceCandidates(){
     const item=invoiceCandidates.items[0];
     if(!$("invoiceDescription").value)$("invoiceDescription").value=item.name||"";
     if((!$("invoiceUnitPrice").value||Number($("invoiceUnitPrice").value)===0)&&item.unit_price!=null)$("invoiceUnitPrice").value=item.unit_price;
+    if([0,5,8,13,15].includes(Number(item.iva_pct)))$("invoiceIva").value=String(Number(item.iva_pct));
   }
 }
 async function searchInvoiceCandidates(){
@@ -582,12 +586,24 @@ async function searchInvoiceCandidates(){
     const tasks=[];
     if(customerQuery)tasks.push(request("/api/live/invoice/customers",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({query:customerQuery,entity_id:"pcdoctor"})}));
     if(itemQuery)tasks.push(request("/api/live/invoice/items",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({query:itemQuery,entity_id:"pcdoctor"})}));
-    const results=await Promise.all(tasks);
+    const results=await Promise.allSettled(tasks);
     let idx=0;
     invoiceCandidates={customers:[],items:[]};
-    if(customerQuery)invoiceCandidates.customers=(results[idx++]?.customers)||[];
-    if(itemQuery)invoiceCandidates.items=(results[idx++]?.items)||[];
+    let failed=false;
+    if(customerQuery){
+      const result=results[idx++];
+      if(result.status==="fulfilled")invoiceCandidates.customers=result.value.customers||[];
+      else failed=true;
+    }
+    if(itemQuery){
+      const result=results[idx++];
+      if(result.status==="fulfilled")invoiceCandidates.items=result.value.items||[];
+      else failed=true;
+    }
     renderInvoiceCandidates();
+    if(customerQuery&&!invoiceCandidates.customers.length)note("invoiceCustomerNoMatch");
+    if(itemQuery&&!invoiceCandidates.items.length)note("invoiceItemNoMatch");
+    if(failed)note("invoiceSearchError");
   }catch(e){note("invoiceSearchError");}
   finally{setBusy(false);}
 }
@@ -598,12 +614,14 @@ function invoicePayload(dryRun){
     description:$("invoiceDescription").value.trim()||$("invoiceItemQuery").value.trim(),
     quantity:invoiceNumber("invoiceQuantity",1),
     unit_price:invoiceNumber("invoiceUnitPrice",0),
-    iva_pct:invoiceNumber("invoiceIva",15),
-    entity_id:"pcdoctor",document_type:"COT",dry_run:dryRun
+    iva_pct:$("invoiceIva").value===""?null:Number($("invoiceIva").value),
+    entity_id:"pcdoctor",document_type:"COT",dry_run:dryRun,
+    idempotency_key:dryRun?undefined:(invoiceIdempotencyKey||(invoiceIdempotencyKey="ralfi-cot-"+crypto.randomUUID()))
   };
 }
 async function previewInvoice(){
   if(!$("invoicePersonaId").value.trim()){note("invoiceSearchError");return;}
+  if(!$("invoiceIva").value){note("invoiceTaxRequired");return;}
   setBusy(true);
   try{
     const data=await request("/api/live/invoice/draft",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(invoicePayload(true))});
@@ -664,11 +682,15 @@ function setupInvoice(){
   $("invoiceItemSelect").addEventListener("change",()=>{
     const id=$("invoiceItemSelect").value;$("invoiceProductoId").value=id;
     const item=invoiceCandidates.items.find(x=>x.producto_id===id);
-    if(item){if(!$("invoiceDescription").value)$("invoiceDescription").value=item.name||"";if(item.unit_price!=null&&(!$("invoiceUnitPrice").value||Number($("invoiceUnitPrice").value)===0))$("invoiceUnitPrice").value=item.unit_price;}
+    if(item){
+      if(!$("invoiceDescription").value)$("invoiceDescription").value=item.name||"";
+      if(item.unit_price!=null&&(!$("invoiceUnitPrice").value||Number($("invoiceUnitPrice").value)===0))$("invoiceUnitPrice").value=item.unit_price;
+      $("invoiceIva").value=[0,5,8,13,15].includes(Number(item.iva_pct))?String(Number(item.iva_pct)):"";
+    }
   });
   ["invoicePersonaId","invoiceProductoId","invoiceDescription","invoiceQuantity","invoiceUnitPrice","invoiceIva"].forEach(id=>{
-    $(id).addEventListener("input",()=>{invoicePreviewData=null;$("invoiceOutcome").hidden=true;});
-    $(id).addEventListener("change",()=>{invoicePreviewData=null;$("invoiceOutcome").hidden=true;});
+    $(id).addEventListener("input",()=>{invoicePreviewData=null;invoiceIdempotencyKey=null;$("invoiceOutcome").hidden=true;});
+    $(id).addEventListener("change",()=>{invoicePreviewData=null;invoiceIdempotencyKey=null;$("invoiceOutcome").hidden=true;});
   });
 }
 function scrollLatest(el){

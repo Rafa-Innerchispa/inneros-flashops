@@ -9,6 +9,7 @@ from __future__ import annotations
 import json
 import math
 import re
+import secrets
 from typing import Any, Callable
 
 from service import mcp_jsonrpc
@@ -21,7 +22,7 @@ class BillingError(ValueError):
 
 
 VALID_DOCUMENT_TYPES = {"COT", "FAC"}
-VALID_IVA_PCTS = {0, 12, 15}
+VALID_IVA_PCTS = {0, 5, 8, 13, 15}
 ALLOWED_ENTITIES = {"pcdoctor"}
 
 
@@ -38,13 +39,20 @@ def _json_object(text: str) -> dict[str, Any] | None:
 
 def _tool_json(token: str, name: str, arguments: dict[str, Any]) -> dict[str, Any]:
     try:
-        raw = mcp_jsonrpc.call_tool(token, name, arguments)
+        raw = mcp_jsonrpc.call_tool(
+            token,
+            "capability_invoke",
+            {"capability_id": name, "parameters": arguments},
+        )
     except mcp_jsonrpc.McpError as exc:
         raise BillingError("contifico_mcp_unavailable") from exc
     if isinstance(raw, dict):
         value = raw
     else:
         value = _json_object(str(raw))
+    if isinstance(value, dict) and isinstance(value.get("result"), dict):
+        # capability_invoke wraps the real capability result.
+        value = value["result"]
     if not isinstance(value, dict) or not value.get("ok"):
         raise BillingError("contifico_request_failed")
     return value
@@ -62,7 +70,7 @@ def parse_invoice_prompt(
     instruction = (
         "Extract this invoice request into ONE JSON object only. Fields: "
         "customer_query (string), item_query (string), description (string), "
-        "quantity (number), unit_price (number), iva_pct (0, 12 or 15), "
+        "quantity (number), unit_price (number), iva_pct (0, 5, 8, 13 or 15), "
         "document_type (COT or FAC), confidence (0-1). Use null for unknown "
         "text fields and 0 for unknown numbers. Do not add prose or code fences.\n\n"
         + text
@@ -91,7 +99,11 @@ def parse_invoice_prompt(
         return value
 
     doc_type = str(parsed.get("document_type") or "COT").strip().upper()
-    iva = int(number_field("iva_pct", 15, 0, 15))
+    raw_iva = parsed.get("iva_pct")
+    iva = int(raw_iva) if (
+        isinstance(raw_iva, (int, float)) and not isinstance(raw_iva, bool)
+        and math.isfinite(float(raw_iva)) and int(raw_iva) in VALID_IVA_PCTS
+    ) else None
     confidence = number_field("confidence", 0, 0, 1)
     return {
         "customer_query": text_field("customer_query"),
@@ -99,7 +111,9 @@ def parse_invoice_prompt(
         "description": text_field("description", 500),
         "quantity": number_field("quantity", 1, 1, 100000),
         "unit_price": number_field("unit_price", 0, 0, 1000000),
-        "iva_pct": iva if iva in VALID_IVA_PCTS else 15,
+        # Keep the LLM's tax extraction as a suggestion only; the operator
+        # still chooses and confirms the fiscal rate in the form.
+        "iva_pct_suggestion": iva,
         "document_type": doc_type if doc_type in VALID_DOCUMENT_TYPES else "COT",
         "confidence": round(confidence, 2),
         "model_id": str(result.get("model_id") or "auto"),
@@ -164,6 +178,7 @@ def search_items(token: str, query: str, *, entity_id: str = "pcdoctor") -> dict
                 "producto_id": product_id,
                 "name": str(row.get("name") or row.get("nombre") or row.get("descripcion") or ""),
                 "unit_price": price_value,
+                "iva_pct": row.get("porcentaje_iva", row.get("iva_pct")),
             }
         )
     return {"ok": True, "entity_id": entity_id, "query": needle, "items": candidates[:10]}
@@ -176,7 +191,7 @@ def _validate_line(
     description: str,
     quantity: float,
     unit_price: float,
-    iva_pct: int,
+    iva_pct: int | None,
     entity_id: str,
     document_type: str,
 ) -> dict[str, Any]:
@@ -199,7 +214,7 @@ def _validate_line(
         raise BillingError("unit_price_invalid")
     quantity = float(quantity)
     unit_price = float(unit_price)
-    if isinstance(iva_pct, bool):
+    if isinstance(iva_pct, bool) or iva_pct is None:
         raise BillingError("iva_invalid")
     try:
         iva_pct = int(iva_pct)
@@ -236,7 +251,7 @@ def preview_invoice(
     description: str = "",
     quantity: float = 1,
     unit_price: float = 0,
-    iva_pct: int = 15,
+    iva_pct: int | None = None,
     entity_id: str = "pcdoctor",
     document_type: str = "COT",
 ) -> dict[str, Any]:
@@ -289,12 +304,13 @@ def create_document(
     description: str = "",
     quantity: float = 1,
     unit_price: float = 0,
-    iva_pct: int = 15,
+    iva_pct: int | None = None,
     entity_id: str = "pcdoctor",
     document_type: str = "COT",
     confirm: bool = False,
     owner_approved: bool = False,
     approved_by: str = "",
+    idempotency_key: str | None = None,
 ) -> dict[str, Any]:
     line = _validate_line(
         persona_id=persona_id, producto_id=producto_id, description=description,
@@ -327,7 +343,7 @@ def create_document(
                 **arguments,
                 "owner_approved": True,
                 "approved_by": approved_by[:120],
-                "idempotency_key": "ralfi-fac-" + line["persona_id"] + "-" + str(int(line["total"] * 100)),
+                "idempotency_key": idempotency_key or ("ralfi-fac-" + secrets.token_urlsafe(18)),
             },
         )
     else:
@@ -336,7 +352,7 @@ def create_document(
             "contifico.invoice.draft.v1",
             {
                 **arguments,
-                "idempotency_key": "ralfi-cot-" + line["persona_id"] + "-" + str(int(line["total"] * 100)),
+                "idempotency_key": idempotency_key or ("ralfi-cot-" + secrets.token_urlsafe(18)),
             },
         )
     # Never relay payload_sent or provider errors: they can contain POS tokens.

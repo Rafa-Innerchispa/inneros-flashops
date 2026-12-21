@@ -1444,10 +1444,21 @@ class Handler(StaticHandler):
                 allowed_invoice_fields = {
                     "persona_id", "producto_id", "description", "quantity",
                     "unit_price", "iva_pct", "entity_id", "document_type",
-                    "confirm", "owner_approved", "approved_by", "dry_run",
+                    "confirm", "dry_run", "idempotency_key",
                 }
                 if set(body) - allowed_invoice_fields:
                     raise Denied(400, "fields")
+                if body.get("document_type", "COT") != "COT":
+                    raise Denied(403, "fiscal_invoice_locked")
+                if "confirm" in body and not isinstance(body["confirm"], bool):
+                    raise Denied(400, "confirmation_type")
+                if "dry_run" in body and not isinstance(body["dry_run"], bool):
+                    raise Denied(400, "dry_run_type")
+                idempotency_key = body.get("idempotency_key")
+                if idempotency_key is not None and (
+                    not isinstance(idempotency_key, str) or not (16 <= len(idempotency_key) <= 128)
+                ):
+                    raise Denied(400, "idempotency_key")
                 token = _mcp_token_for(profile)
                 if not token:
                     raise Denied(403, "mcp_login_required")
@@ -1461,7 +1472,7 @@ class Handler(StaticHandler):
                             description=str(body.get("description") or ""),
                             quantity=body.get("quantity", 1),
                             unit_price=body.get("unit_price", 0),
-                            iva_pct=body.get("iva_pct", 15),
+                            iva_pct=body.get("iva_pct"),
                             entity_id=str(body.get("entity_id") or "pcdoctor"),
                             document_type=str(body.get("document_type") or "COT"),
                         )
@@ -1473,12 +1484,11 @@ class Handler(StaticHandler):
                             description=str(body.get("description") or ""),
                             quantity=body.get("quantity", 1),
                             unit_price=body.get("unit_price", 0),
-                            iva_pct=body.get("iva_pct", 15),
+                            iva_pct=body.get("iva_pct"),
                             entity_id=str(body.get("entity_id") or "pcdoctor"),
                             document_type=str(body.get("document_type") or "COT"),
                             confirm=bool(body.get("confirm")),
-                            owner_approved=bool(body.get("owner_approved")),
-                            approved_by=str(body.get("approved_by") or ""),
+                            idempotency_key=idempotency_key,
                         )
                 except billing_workflow.BillingError as exc:
                     raise Denied(400, exc.code) from exc
