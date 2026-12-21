@@ -1,0 +1,130 @@
+import json
+import unittest
+from unittest import mock
+
+from service import billing_workflow
+from service import mcp_jsonrpc
+from service import live_app
+
+
+class BillingWorkflowTests(unittest.TestCase):
+    def test_parse_invoice_prompt_returns_bounded_fields(self):
+        def infer(prompt, language, **kwargs):
+            return {
+                "text": json.dumps({
+                    "customer_query": "ACME S.A.",
+                    "item_query": "Soporte remoto",
+                    "description": "Soporte mensual",
+                    "quantity": 2,
+                    "unit_price": 35,
+                    "iva_pct": 15,
+                    "document_type": "COT",
+                    "confidence": 0.93,
+                }),
+                "model_id": "qwen3-coder-30b",
+            }
+        parsed = billing_workflow.parse_invoice_prompt("Factura para ACME...", infer, "es")
+        self.assertEqual(parsed["customer_query"], "ACME S.A.")
+        self.assertEqual(parsed["quantity"], 2.0)
+        self.assertEqual(parsed["unit_price"], 35.0)
+        self.assertEqual(parsed["iva_pct"], 15)
+        self.assertEqual(parsed["document_type"], "COT")
+        self.assertEqual(parsed["confidence"], 0.93)
+
+    def test_search_customers_and_items_use_contifico_capabilities(self):
+        customer_payload = {
+            "ok": True,
+            "customers": [
+                {"persona_id": "p1", "razon_social": "ACME S.A.", "ruc": "099", "email": "a@b.c"}
+            ],
+        }
+        item_payload = {
+            "ok": True,
+            "local_catalog": {
+                "items": [
+                    {"contifico_product_id": "prod1", "name": "Soporte remoto", "unit_price": 35}
+                ]
+            },
+            "api_items": [],
+        }
+        with mock.patch.object(mcp_jsonrpc, "call_tool", return_value=json.dumps(customer_payload)) as call:
+            customers = billing_workflow.search_customers("owner-token", "ACME")
+        self.assertEqual(customers["customers"][0]["persona_id"], "p1")
+        self.assertEqual(call.call_args.args[1], "contifico.customer.search.v1")
+        with mock.patch.object(mcp_jsonrpc, "call_tool", return_value=json.dumps(item_payload)) as call:
+            items = billing_workflow.search_items("owner-token", "soporte")
+        self.assertEqual(items["items"][0]["producto_id"], "prod1")
+        self.assertEqual(items["items"][0]["unit_price"], 35.0)
+        self.assertEqual(call.call_args.args[1], "contifico.item.search.v1")
+
+    def test_preview_cot_uses_dry_run_and_calculates_totals(self):
+        provider = {
+            "ok": True,
+            "dry_run": True,
+            "document_type": "COT",
+            "payload": {"tipo_documento": "COT"},
+            "totals": {"subtotal": 70, "iva_15": 10.5, "total": 80.5},
+        }
+        with mock.patch.object(mcp_jsonrpc, "call_tool", return_value=json.dumps(provider)) as call:
+            result = billing_workflow.preview_invoice(
+                "owner-token", persona_id="p1", producto_id="prod1",
+                description="Soporte remoto", quantity=2, unit_price=35, iva_pct=15,
+            )
+        self.assertTrue(result["dry_run"])
+        self.assertEqual(result["totals"]["total"], 80.5)
+        self.assertTrue(call.call_args.args[2]["dry_run"])
+        self.assertNotIn("payload", result)
+
+    def test_create_requires_confirmation_and_never_returns_pos_payload(self):
+        with self.assertRaises(billing_workflow.BillingError) as exc:
+            billing_workflow.create_document(
+                "owner-token", persona_id="p1", producto_id="prod1",
+                description="Soporte", quantity=1, unit_price=10, iva_pct=15, confirm=False,
+            )
+        self.assertEqual(exc.exception.code, "invoice_confirmation_required")
+        provider = {
+            "ok": True,
+            "document_id": "doc1",
+            "document_number": "0001",
+            "estado": "P",
+            "payload_sent": {"pos": "SECRET_POS_TOKEN"},
+        }
+        with mock.patch.object(mcp_jsonrpc, "call_tool", return_value=json.dumps(provider)):
+            result = billing_workflow.create_document(
+                "owner-token", persona_id="p1", producto_id="prod1",
+                description="Soporte", quantity=1, unit_price=10, iva_pct=15, confirm=True,
+            )
+        self.assertEqual(result["document_id"], "doc1")
+        self.assertNotIn("payload_sent", result)
+        self.assertNotIn("SECRET_POS_TOKEN", json.dumps(result))
+
+    def test_fiscal_fac_requires_explicit_owner_approval(self):
+        with self.assertRaises(billing_workflow.BillingError) as exc:
+            billing_workflow.create_document(
+                "owner-token", persona_id="p1", producto_id="prod1",
+                description="Servicio", quantity=1, unit_price=10, iva_pct=15,
+                document_type="FAC", confirm=True,
+            )
+        self.assertEqual(exc.exception.code, "fiscal_owner_approval_required")
+
+    def test_nexus_response_measures_external_transfer_bytes(self):
+        payload = {
+            "choices": [{"message": {"content": "ok"}, "finish_reason": "stop"}],
+            "usage": {"completion_tokens": 2, "cost": 0},
+            "model": "test-model",
+        }
+        raw = json.dumps(payload).encode("utf-8")
+        response = mock.MagicMock()
+        response.__enter__.return_value.read.return_value = raw
+        with mock.patch.object(live_app, "_nexus_key", return_value="test-key"), \
+             mock.patch.object(live_app, "nexus_available", return_value=True), \
+             mock.patch.object(live_app.urllib.request, "urlopen", return_value=response):
+            result = live_app._call_nexus_model("nexus-auto", [{"role": "user", "content": "hola"}])
+        self.assertGreater(result["external_bytes_out"], 0)
+        self.assertEqual(result["external_bytes_in"], len(raw))
+        self.assertEqual(result["external_transfer_bytes"],
+                         result["external_bytes_out"] + result["external_bytes_in"])
+
+
+if __name__ == "__main__":
+    unittest.main()

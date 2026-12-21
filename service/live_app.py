@@ -30,6 +30,7 @@ from service.showcase import Handler as StaticHandler, LimitedServer
 from service.ralfi_persona import build_persona_context, build_public_persona, persona_status
 from service.surface import capabilities, is_judge, is_production
 from service.tenant_store import TenantStore
+from service import billing_workflow
 from service import ralfi_orchestrator
 
 STATIC = Path(__file__).resolve().parents[1] / "static"
@@ -307,6 +308,9 @@ def _call_local_model(route_id, messages):
         "tokens_per_second": round(tokens / elapsed, 1) if elapsed else 0,
         "provider_calls_cloud": 0,
         "provider_spend_usd": 0,
+        "external_bytes_out": 0,
+        "external_bytes_in": 0,
+        "local_transfer_bytes": len(body) + len(raw),
         "truncated": (data.get("choices") or [{}])[0].get("finish_reason") == "length",
     }
 
@@ -357,6 +361,9 @@ def _call_nexus_model(model_id, messages):
         "tokens_per_second": round(tokens / elapsed, 1) if elapsed else 0,
         "provider_calls_cloud": 1,
         "provider_spend_usd": round(float(usage.get("cost") or 0), 6),
+        "external_bytes_out": len(body),
+        "external_bytes_in": len(raw),
+        "external_transfer_bytes": len(body) + len(raw),
         "truncated": choice.get("finish_reason") == "length",
         "requested_model": model_id,
         "route": "nexus",
@@ -682,6 +689,9 @@ class LiveManager:
     def reserve_outcome(self, owner, ip):
         self._reserve_window(owner, ip, "outcome", 10)
 
+    def reserve_invoice(self, owner, ip):
+        self._reserve_window(owner, ip, "invoice", 10)
+
     def store_file(self, owner, name, mime, extracted, *, tenant_id=None, uploaded_by=None):
         text = str(extracted.get("text") or "")[:12000]
         if self.tenants and tenant_id and uploaded_by:
@@ -915,6 +925,9 @@ class LiveManager:
                             "tokens_out": int(result.get("tokens_out") or 0),
                             "provider_calls_cloud": int(result.get("provider_calls_cloud") or 0),
                             "provider_spend_usd": float(result.get("provider_spend_usd") or 0),
+                            "external_bytes_out": int(result.get("external_bytes_out") or 0),
+                            "external_bytes_in": int(result.get("external_bytes_in") or 0),
+                            "external_transfer_bytes": int(result.get("external_transfer_bytes") or 0),
                             "route": str(result.get("route") or ""),
                         },
                     )
@@ -1168,6 +1181,10 @@ class Handler(StaticHandler):
             "/api/live/conversations",
             "/api/live/projects",
             "/api/live/outcomes",
+            "/api/live/invoice/parse",
+            "/api/live/invoice/customers",
+            "/api/live/invoice/items",
+            "/api/live/invoice/draft",
             "/api/admin/tenants",
             "/api/admin/users",
             "/api/admin/files/assign",
@@ -1376,6 +1393,96 @@ class Handler(StaticHandler):
                 except ValueError as exc:
                     raise Denied(400, str(exc)) from exc
                 self.json(201, {"outcome": outcome})
+                return
+            if path in ("/api/live/invoice/parse", "/api/live/invoice/customers",
+                        "/api/live/invoice/items", "/api/live/invoice/draft"):
+                if not is_production() or not identity:
+                    raise Denied(404, "not_found")
+                if not profile:
+                    raise Denied(401, "session_required")
+                if not profile["user"].get("mcp_allowed"):
+                    raise Denied(403, "mcp_login_required")
+                if not isinstance(body, dict):
+                    raise Denied(400, "fields")
+                if path == "/api/live/invoice/parse":
+                    if set(body) - {"prompt", "language"}:
+                        raise Denied(400, "fields")
+                    prompt = str(body.get("prompt") or "").strip()
+                    if not prompt or len(prompt) > MAX_PROMPT:
+                        raise Denied(400, "invoice_prompt_required")
+                    self.server.manager.reserve_invoice(owner, ip)
+                    try:
+                        parsed = billing_workflow.parse_invoice_prompt(
+                            prompt,
+                            self.server.manager.infer,
+                            str(body.get("language") or "es")[:2],
+                        )
+                    except billing_workflow.BillingError as exc:
+                        raise Denied(400, exc.code) from exc
+                    self.json(200, {"invoice": parsed})
+                    return
+                if path in ("/api/live/invoice/customers", "/api/live/invoice/items"):
+                    if set(body) - {"query", "entity_id"}:
+                        raise Denied(400, "fields")
+                    query = str(body.get("query") or "").strip()
+                    if not query or len(query) > 200:
+                        raise Denied(400, "invoice_query_required")
+                    entity_id = str(body.get("entity_id") or "pcdoctor").strip().lower()[:64]
+                    token = _mcp_token_for(profile)
+                    if not token:
+                        raise Denied(403, "mcp_login_required")
+                    self.server.manager.reserve_invoice(owner, ip)
+                    try:
+                        if path.endswith("/customers"):
+                            result = billing_workflow.search_customers(token, query, entity_id=entity_id)
+                        else:
+                            result = billing_workflow.search_items(token, query, entity_id=entity_id)
+                    except billing_workflow.BillingError as exc:
+                        raise Denied(400, exc.code) from exc
+                    self.json(200, result)
+                    return
+                allowed_invoice_fields = {
+                    "persona_id", "producto_id", "description", "quantity",
+                    "unit_price", "iva_pct", "entity_id", "document_type",
+                    "confirm", "owner_approved", "approved_by", "dry_run",
+                }
+                if set(body) - allowed_invoice_fields:
+                    raise Denied(400, "fields")
+                token = _mcp_token_for(profile)
+                if not token:
+                    raise Denied(403, "mcp_login_required")
+                self.server.manager.reserve_invoice(owner, ip)
+                try:
+                    if body.get("dry_run"):
+                        result = billing_workflow.preview_invoice(
+                            token,
+                            persona_id=str(body.get("persona_id") or ""),
+                            producto_id=str(body.get("producto_id") or ""),
+                            description=str(body.get("description") or ""),
+                            quantity=body.get("quantity", 1),
+                            unit_price=body.get("unit_price", 0),
+                            iva_pct=body.get("iva_pct", 15),
+                            entity_id=str(body.get("entity_id") or "pcdoctor"),
+                            document_type=str(body.get("document_type") or "COT"),
+                        )
+                    else:
+                        result = billing_workflow.create_document(
+                            token,
+                            persona_id=str(body.get("persona_id") or ""),
+                            producto_id=str(body.get("producto_id") or ""),
+                            description=str(body.get("description") or ""),
+                            quantity=body.get("quantity", 1),
+                            unit_price=body.get("unit_price", 0),
+                            iva_pct=body.get("iva_pct", 15),
+                            entity_id=str(body.get("entity_id") or "pcdoctor"),
+                            document_type=str(body.get("document_type") or "COT"),
+                            confirm=bool(body.get("confirm")),
+                            owner_approved=bool(body.get("owner_approved")),
+                            approved_by=str(body.get("approved_by") or ""),
+                        )
+                except billing_workflow.BillingError as exc:
+                    raise Denied(400, exc.code) from exc
+                self.json(200 if body.get("dry_run") else 201, result)
                 return
             if not isinstance(body, dict) or set(body) - {
                 "prompt", "language", "with_memory", "with_mcp", "model", "history", "file_ids",

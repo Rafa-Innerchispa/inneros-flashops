@@ -39,6 +39,20 @@ class SurfaceTests(unittest.TestCase):
         self.assertIn("outcomeTitle", js)
         self.assertIn(".outcome-card", css)
 
+    def test_live_workspace_has_bounded_contifico_invoice_flow(self):
+        root = Path(__file__).resolve().parents[1]
+        html = (root / "static" / "live.html").read_text(encoding="utf-8")
+        js = (root / "static" / "live.js").read_text(encoding="utf-8")
+        css = (root / "static" / "live.css").read_text(encoding="utf-8")
+        for node in ("invoicePanel", "invoiceParse", "invoiceSearch", "invoicePreview", "invoiceCreate"):
+            self.assertIn(f'id="{node}"', html)
+        for endpoint in ("/api/live/invoice/parse", "/api/live/invoice/customers",
+                         "/api/live/invoice/items", "/api/live/invoice/draft"):
+            self.assertIn(endpoint, js)
+        self.assertIn("isInvoiceIntent(rawPrompt)", js)
+        self.assertIn('document_type:"COT"', js)
+        self.assertIn(".invoice-panel", css)
+
 
 class TenantStoreTests(unittest.TestCase):
     def test_conversation_roundtrip(self):

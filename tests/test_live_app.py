@@ -399,6 +399,57 @@ class LiveHTTPTests(unittest.TestCase):
             code, _, _ = self.req("/api/live/outcomes", "POST", json.dumps(bad_fields), headers)
         self.assertEqual(code, 400)
 
+    def test_invoice_workflow_is_bounded_and_requires_mcp_identity(self):
+        identity = FakeIdentity()
+        self.server.identity = identity
+        cookie = self.session()
+        identity.profiles[cookie.removeprefix("__Host-flashops_live=")] = {
+            "token": "PRIVATE_ACCESS_TOKEN",
+            "expires": time.time() + 600,
+            "user": {"name": "Rafael", "username": "rafagye", "tenant_id": "innerchispa",
+                     "role": "admin", "is_admin": True, "mcp_allowed": True},
+        }
+        headers = {"Cookie": cookie, "Content-Type": "application/json"}
+        parsed = {
+            "customer_query": "ACME", "item_query": "soporte", "description": "Soporte",
+            "quantity": 2, "unit_price": 35, "iva_pct": 15,
+            "document_type": "COT", "confidence": 0.9, "model_id": "auto",
+        }
+        with mock.patch.object(live_app, "is_production", return_value=True), \
+             mock.patch.object(live_app.billing_workflow, "parse_invoice_prompt", return_value=parsed), \
+             mock.patch.object(live_app, "_mcp_token_for", return_value="owner-token"):
+            code, _, raw = self.req(
+                "/api/live/invoice/parse", "POST",
+                json.dumps({"prompt": "Factura para ACME por 2 soportes a 35",
+                            "language": "es"}), headers,
+            )
+        self.assertEqual(code, 200)
+        self.assertEqual(json.loads(raw)["invoice"]["customer_query"], "ACME")
+
+        customer_result = {"ok": True, "customers": [{"persona_id": "p1", "name": "ACME"}]}
+        with mock.patch.object(live_app, "is_production", return_value=True), \
+             mock.patch.object(live_app.billing_workflow, "search_customers", return_value=customer_result), \
+             mock.patch.object(live_app, "_mcp_token_for", return_value="owner-token"):
+            code, _, raw = self.req(
+                "/api/live/invoice/customers", "POST",
+                json.dumps({"query": "ACME", "entity_id": "pcdoctor"}), headers,
+            )
+        self.assertEqual(code, 200)
+        self.assertEqual(json.loads(raw)["customers"][0]["persona_id"], "p1")
+
+        preview = {"ok": True, "document_type": "COT", "dry_run": True,
+                   "totals": {"subtotal": 70, "iva": 10.5, "total": 80.5}}
+        with mock.patch.object(live_app, "is_production", return_value=True), \
+             mock.patch.object(live_app.billing_workflow, "preview_invoice", return_value=preview), \
+             mock.patch.object(live_app, "_mcp_token_for", return_value="owner-token"):
+            code, _, raw = self.req(
+                "/api/live/invoice/draft", "POST",
+                json.dumps({"persona_id": "p1", "producto_id": "prod1", "quantity": 2,
+                            "unit_price": 35, "iva_pct": 15, "dry_run": True}), headers,
+            )
+        self.assertEqual(code, 200)
+        self.assertEqual(json.loads(raw)["totals"]["total"], 80.5)
+
     def test_live_static_csp_and_archive_remain_available(self):
         for path in ("/", "/live.js", "/live.css", "/evidence"):
             code, headers, _ = self.req(path)

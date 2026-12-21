@@ -24,6 +24,32 @@
 - **Seguridad y pruebas:** la tarjeta no existe en la superficie pública de
   jueces; suite completa **138 tests OK**, más `node --check`.
 
+## Estado vigente v0.11 — flujo Contifico por voz/texto (21 dic 2026)
+
+- **Entrada por voz:** el usuario dicta algo como “Factura para ACME por 2
+  soportes remotos a 35”. Ralfi detecta el intento de factura, abre el panel
+  **Facturación Contifico** y usa el modelo local para convertir el dictado en
+  campos acotados: cliente, producto, descripción, cantidad, precio, IVA y tipo
+  de documento.
+- **Búsqueda real:** el backend llama a las capacidades MCP existentes
+  `contifico.customer.search.v1` y `contifico.item.search.v1`, sin exponer la
+  API key de Contifico al navegador. Si hay un único candidato, se selecciona;
+  si hay varios, el usuario elige en la lista.
+- **Borrador seguro:** `contifico.invoice.draft.v1` con `dry_run=true` calcula
+  y muestra subtotal, IVA y total. La creación real de **COT** exige marcar la
+  confirmación explícita y usa idempotency key. El backend devuelve solo datos
+  seguros (documento, número, estado, totales), nunca `payload_sent` ni el
+  token POS.
+- **FAC fiscal bloqueada:** la UI solo expone COT. `contifico.invoice.create.v1`
+  exige `owner_approved=true`, `approved_by` y la bandera del gateway
+  `CONTIFICO_FISCAL_EMIT_ENABLED`; no se activó en este despliegue.
+- **Medición:** después de crear un COT real, el panel pide minutos antes y
+  minutos ahora y guarda el resultado en `task_outcomes` con etiqueta
+  “Factura Contifico: …”.
+- **Transferencia:** las llamadas Nexus ahora registran bytes externos de
+  request/response y el snapshot reporta KB/MB externos acumulados. Las llamadas
+  locales registran transferencia interna pero external bytes en cero.
+
 ## Estado vigente v0.9 (20 diciembre 2026)
 
 - **Corte v0.9.4 / releases v23:** la interfaz abre en **inglés por defecto**

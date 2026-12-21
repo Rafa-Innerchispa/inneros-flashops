@@ -228,6 +228,21 @@ textarea::placeholder{color:#6b7e8a}
 .files-panel h3{font-size:11px;font-weight:500;color:#dbe8e5;margin-bottom:8px}
 .files-list{display:flex;flex-direction:column;gap:6px;max-height:170px;overflow-y:auto}
 .projects-panel{width:410px}
+.invoice-panel{width:440px}
+.invoice-actions{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
+.invoice-actions .small-btn{height:30px;border-color:rgba(141,240,209,.3);color:#bff3e3;background:rgba(141,240,209,.07)}
+.invoice-actions .small-btn.primary{color:#071015;background:linear-gradient(100deg,var(--mint),var(--cyan));border-color:transparent}
+.invoice-actions .small-btn:disabled{opacity:.45;cursor:default}
+.invoice-grid,.invoice-candidates{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0}
+.invoice-grid label,.invoice-candidates label{display:flex;flex-direction:column;gap:4px;font-size:8.5px;letter-spacing:.06em;text-transform:uppercase;color:#7f9aa2}
+.invoice-grid label:nth-child(1),.invoice-grid label:nth-child(3),.invoice-grid label:nth-child(5){grid-column:1 / -1}
+.invoice-grid input,.invoice-grid select,.invoice-candidates select{width:100%;border:1px solid rgba(255,255,255,.12);border-radius:10px;background:rgba(5,12,15,.72);color:#e6efed;font:inherit;font-size:10px;padding:7px 8px;outline:0}
+.invoice-grid input:focus,.invoice-grid select:focus,.invoice-candidates select:focus{border-color:rgba(141,240,209,.45);box-shadow:0 0 0 3px rgba(141,240,209,.10)}
+.invoice-confirm{display:flex;align-items:center;gap:7px;font-size:9.5px;color:#b7d8ce;margin:8px 0}
+.invoice-result,.invoice-outcome{margin-top:10px;border:1px solid rgba(141,240,209,.18);border-radius:14px;padding:10px;background:rgba(141,240,209,.04);font-size:10px;color:#cce6df;line-height:1.55}
+.invoice-result strong{color:#9eeacb}
+.invoice-outcome{display:flex;flex-direction:column;gap:8px}
+.invoice-outcome .small-btn{align-self:flex-start;height:29px;border-color:rgba(141,240,209,.3);color:#bff3e3;background:rgba(141,240,209,.07)}
 .project-create{display:flex;flex-direction:column;gap:7px;border:1px solid rgba(141,240,209,.16);border-radius:14px;padding:11px;margin:4px 0 12px;background:rgba(141,240,209,.035)}
 .project-create input,.project-create textarea,.project-active-row select{width:100%;border:1px solid rgba(255,255,255,.13);border-radius:10px;background:rgba(255,255,255,.04);color:#eaf5f1;padding:8px 10px;font:inherit;font-size:10px;outline:none}
 .project-create textarea{resize:vertical;min-height:48px;max-height:120px;line-height:1.5}
@@ -334,6 +349,8 @@ html.motion-paused .scene *,html.motion-paused .scene *:before,html.motion-pause
   .response-text{font-size:13.5px}
   .outcome-grid{grid-template-columns:1fr 1fr}
   .outcome-grid label:first-child{grid-column:1 / -1}
+  .invoice-grid,.invoice-candidates{grid-template-columns:1fr}
+  .invoice-grid label,.invoice-candidates label{grid-column:1 / -1}
   .settings-panel{right:8px;top:60px;width:calc(100vw - 16px)}
   body.chat-active main{height:calc(100dvh - 52px)}
   body.chat-active .hero{flex-basis:128px;height:128px}

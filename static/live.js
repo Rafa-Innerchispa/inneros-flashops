@@ -10,6 +10,7 @@ let capabilities={surface:"judge"}, conversationId=null;
 let promptMax=1000;
 let historyLimit={max_messages:6,max_chars:4000};
 let projects=[], savedConversations=[], activeProjectId=null;
+let invoiceCandidates={customers:[],items:[]}, invoicePreviewData=null;
 
 const strings={
   es:{
@@ -77,6 +78,7 @@ const strings={
     personaDescPublic:"Voz curada: estratégica, directa, exigente con el detalle y centrada en evidencia.",
     personaDescOwner:"Voz pública + guía privada del fundador. Los detalles privados nunca se exponen.",
     quotaLoginCta:"Iniciar sesión en Ralfi IA →",
+    invoiceBtn:"Facturar",invoiceTitle:"Facturación Contifico",invoiceHint:"Dicta o escribe la solicitud, revisa los datos y confirma. Primero se crea un borrador COT; la factura fiscal FAC queda bloqueada hasta aprobación explícita.",invoiceParse:"Interpretar dictado",invoiceSearch:"Buscar cliente y producto",invoiceCustomer:"Cliente",invoiceItem:"Producto o servicio",invoiceDescription:"Descripción",invoiceQuantity:"Cantidad",invoicePrice:"Precio unitario",invoiceIva:"IVA %",invoiceDocType:"Tipo de documento",invoicePreview:"Preparar borrador",invoiceConfirmLabel:"Confirmo que los datos son correctos",invoiceCreate:"Crear COT en Contifico",invoiceResult:"Resultado",invoiceCotOnly:"Modo seguro: solo borrador COT no fiscal.",invoiceFiscalBlocked:"FAC fiscal requiere aprobación del owner y bandera del servidor.",invoiceSelectCustomer:"Selecciona cliente…",invoiceSelectItem:"Selecciona producto…",invoiceNoPrompt:"Dicta o escribe primero la solicitud de factura.",invoiceParseError:"No se pudo interpretar la solicitud. Ajusta los campos manualmente.",invoiceSearchError:"No se pudo buscar en Contifico.",invoicePreviewError:"No se pudo preparar el borrador.",invoiceCreateError:"No se pudo crear el borrador en Contifico.",invoiceCreated:"Borrador COT creado en Contifico.",invoiceMeasureBefore:"Antes tardaba (min)",invoiceMeasureAfter:"Ahora tardo (min)",invoiceSaveOutcome:"Guardar medición",invoiceOutcomeSaved:"Medición de factura guardada.",invoiceOutcomeInvalid:"Ingresa minutos entre 0 y 10080.",invoiceOutcomeError:"No se pudo guardar la medición.",
     projectsBtn:"Proyectos",projectsTitle:"Proyectos y chats",projectNameLabel:"Nombre del proyecto",projectDescriptionLabel:"Descripción del proyecto",projectCreate:"Crear proyecto",activeProjectLabel:"Proyecto activo",projectNone:"Sin proyecto",projectsListTitle:"Mis proyectos",projectsEmpty:"Aún no hay proyectos en tu tenant.",chatsListTitle:"Chats guardados",chatsEmpty:"Aún no hay chats guardados.",projectsNote:"Los chats se guardan por usuario y tenant en SQLite. Un proyecto agrupa conversaciones y conserva su contexto.",projectCreated:"Proyecto creado y activado.",project_name:"Escribe un nombre para el proyecto.",project_not_found:"El proyecto ya no está disponible.",project_id:"Proyecto inválido.",conversationLoadError:"No se pudo cargar la conversación.",conversationsLoadError:"No se pudieron cargar los chats guardados.",projectsLoadError:"No se pudieron cargar los proyectos.",projectOpen:"Abrir",chatOpen:"Retomar",chatCurrent:"Actual",contextInfo:"Contexto: últimos {m} mensajes / {c} caracteres",historyRestored:"Conversación recuperada."
   },
   en:{
@@ -144,6 +146,7 @@ const strings={
     personaDescPublic:"Curated voice: strategic, direct, detail-demanding and evidence-centered.",
     personaDescOwner:"Public voice + private founder guidance. Private details are never exposed.",
     quotaLoginCta:"Sign in to Ralfi IA →",
+    invoiceBtn:"Invoice",invoiceTitle:"Contifico invoicing",invoiceHint:"Dictate or type the request, review the fields, and confirm. This first mode creates a non-fiscal COT draft; fiscal FAC remains blocked until explicit approval.",invoiceParse:"Interpret dictation",invoiceSearch:"Search customer and product",invoiceCustomer:"Customer",invoiceItem:"Product or service",invoiceDescription:"Description",invoiceQuantity:"Quantity",invoicePrice:"Unit price",invoiceIva:"VAT %",invoiceDocType:"Document type",invoicePreview:"Prepare draft",invoiceConfirmLabel:"I confirm the data is correct",invoiceCreate:"Create COT in Contifico",invoiceResult:"Result",invoiceCotOnly:"Safe mode: non-fiscal COT draft only.",invoiceFiscalBlocked:"Fiscal FAC requires owner approval and the server flag.",invoiceSelectCustomer:"Select customer…",invoiceSelectItem:"Select product…",invoiceNoPrompt:"Dictate or type the invoice request first.",invoiceParseError:"Could not interpret the request. Adjust the fields manually.",invoiceSearchError:"Could not search Contifico.",invoicePreviewError:"Could not prepare the draft.",invoiceCreateError:"Could not create the Contifico draft.",invoiceCreated:"COT draft created in Contifico.",invoiceMeasureBefore:"Before it took (min)",invoiceMeasureAfter:"Now it takes (min)",invoiceSaveOutcome:"Save measurement",invoiceOutcomeSaved:"Invoice measurement saved.",invoiceOutcomeInvalid:"Enter minutes between 0 and 10080.",invoiceOutcomeError:"Could not save the measurement.",
     projectsBtn:"Projects",projectsTitle:"Projects & chats",projectNameLabel:"Project name",projectDescriptionLabel:"Project description",projectCreate:"Create project",activeProjectLabel:"Active project",projectNone:"No project",projectsListTitle:"My projects",projectsEmpty:"No projects in your tenant yet.",chatsListTitle:"Saved chats",chatsEmpty:"No saved chats yet.",projectsNote:"Chats are stored per user and tenant in SQLite. A project groups conversations and keeps their context.",projectCreated:"Project created and activated.",project_name:"Enter a project name.",project_not_found:"That project is no longer available.",project_id:"Invalid project.",conversationLoadError:"Could not load the conversation.",conversationsLoadError:"Could not load saved chats.",projectsLoadError:"Could not load projects.",projectOpen:"Open",chatOpen:"Resume",chatCurrent:"Current",contextInfo:"Context: last {m} messages / {c} characters",historyRestored:"Conversation restored."
   }
 };
@@ -250,6 +253,9 @@ function renderIdentity(){
   $("mcpWrap").hidden=!capabilities.mcp_inneros;
   $("useMcp").disabled=!mcpOk||busy;
   if(!mcpOk)$("useMcp").checked=false;
+  const invoiceOk=mcpOk&&capabilities.surface==="production";
+  $("invoiceBtn").hidden=!invoiceOk;
+  $("invoiceToolBtn").hidden=!invoiceOk;
   const roleLabel=user.role==="admin"?t("roleAdmin"):user.role==="employee"?t("roleEmployee"):t("roleGuest");
   if(capabilities.surface==="judge"){
     $("identityNote").textContent=t("judgeNote");
@@ -280,6 +286,9 @@ function setBusy(value){
   $("logout").disabled=value;
   $("newChat").disabled=value||locked;
   $("projectsBtn").disabled=value;
+  ["invoiceParse","invoiceSearch","invoicePreview","invoiceCreate","invoiceSaveOutcome"].forEach(id=>{
+    if($(id))$(id).disabled=value;
+  });
   $("projectCreate").disabled=value||!identity.authenticated;
   $("useMemory").disabled=value||!identity.authenticated||!((identity.user||{}).memory_allowed);
   $("useMcp").disabled=value||!identity.authenticated||!capabilities.mcp_inneros||!((identity.user||{}).mcp_allowed);
@@ -513,6 +522,155 @@ function setupSettings(){
   $("projectCreate").addEventListener("click",createProject);
   $("activeProjectSelect").addEventListener("change",()=>{activeProjectId=$("activeProjectSelect").value||null;saveActiveProject();renderProjects();renderConversations();});
 }
+function openInvoice(autoParse=false){
+  closeSettings();closeProjects();
+  $("invoicePanel").hidden=false;$("invoiceBackdrop").hidden=false;
+  if(autoParse)parseInvoicePrompt();
+}
+function closeInvoice(){$("invoicePanel").hidden=true;$("invoiceBackdrop").hidden=true;}
+function isInvoiceIntent(text){
+  return /^(factura|facturar|cotiza|cotizaci[oó]n|crea(?:r)?\s+(?:una\s+)?(?:factura|cotizaci[oó]n))\b/i.test((text||"").trim());
+}
+function invoiceNumber(id,fallback=0){
+  const value=Number($(id).value);return Number.isFinite(value)?value:fallback;
+}
+function fillInvoiceForm(data){
+  $("invoiceCustomerQuery").value=data.customer_query||"";
+  $("invoiceItemQuery").value=data.item_query||"";
+  $("invoiceDescription").value=data.description||data.item_query||"";
+  $("invoiceQuantity").value=data.quantity||1;
+  $("invoiceUnitPrice").value=data.unit_price||0;
+  $("invoiceIva").value=String([0,12,15].includes(Number(data.iva_pct))?Number(data.iva_pct):15);
+  $("invoiceDocType").value="COT";
+  $("invoicePersonaId").value="";$("invoiceProductoId").value="";
+  $("invoiceCustomerSelect").replaceChildren(new Option(t("invoiceSelectCustomer"),""));
+  $("invoiceItemSelect").replaceChildren(new Option(t("invoiceSelectItem"),""));
+  $("invoiceConfirm").checked=false;$("invoiceResult").hidden=true;$("invoiceOutcome").hidden=true;
+  invoiceCandidates={customers:[],items:[]};invoicePreviewData=null;
+}
+async function parseInvoicePrompt(){
+  const prompt=$("prompt").value.trim();
+  if(!prompt){note("invoiceNoPrompt");$("prompt").focus();return;}
+  setBusy(true);
+  try{
+    const data=await request("/api/live/invoice/parse",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({prompt,language:lang})});
+    fillInvoiceForm(data.invoice||{});
+    await searchInvoiceCandidates();
+  }catch(e){
+    note(e.code&&strings[lang][e.code]?e.code:"invoiceParseError");
+  }finally{setBusy(false);}
+}
+function renderInvoiceCandidates(){
+  const c=$("invoiceCustomerSelect"),i=$("invoiceItemSelect");
+  c.replaceChildren(new Option(t("invoiceSelectCustomer"),""));
+  invoiceCandidates.customers.forEach(row=>c.append(new Option(`${row.name||row.persona_id}${row.ruc?" · "+row.ruc:row.cedula?" · "+row.cedula:""}`,row.persona_id)));
+  i.replaceChildren(new Option(t("invoiceSelectItem"),""));
+  invoiceCandidates.items.forEach(row=>i.append(new Option(`${row.name}${row.unit_price!=null?" · $"+row.unit_price:""}`,row.producto_id)));
+  if(invoiceCandidates.customers.length===1){c.value=invoiceCandidates.customers[0].persona_id;$("invoicePersonaId").value=c.value;}
+  if(invoiceCandidates.items.length===1){
+    i.value=invoiceCandidates.items[0].producto_id;$("invoiceProductoId").value=i.value;
+    const item=invoiceCandidates.items[0];
+    if(!$("invoiceDescription").value)$("invoiceDescription").value=item.name||"";
+    if((!$("invoiceUnitPrice").value||Number($("invoiceUnitPrice").value)===0)&&item.unit_price!=null)$("invoiceUnitPrice").value=item.unit_price;
+  }
+}
+async function searchInvoiceCandidates(){
+  const customerQuery=$("invoiceCustomerQuery").value.trim(),itemQuery=$("invoiceItemQuery").value.trim();
+  if(!customerQuery&&!itemQuery){note("invoiceNoPrompt");return;}
+  setBusy(true);
+  try{
+    const tasks=[];
+    if(customerQuery)tasks.push(request("/api/live/invoice/customers",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({query:customerQuery,entity_id:"pcdoctor"})}));
+    if(itemQuery)tasks.push(request("/api/live/invoice/items",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({query:itemQuery,entity_id:"pcdoctor"})}));
+    const results=await Promise.all(tasks);
+    let idx=0;
+    invoiceCandidates={customers:[],items:[]};
+    if(customerQuery)invoiceCandidates.customers=(results[idx++]?.customers)||[];
+    if(itemQuery)invoiceCandidates.items=(results[idx++]?.items)||[];
+    renderInvoiceCandidates();
+  }catch(e){note("invoiceSearchError");}
+  finally{setBusy(false);}
+}
+function invoicePayload(dryRun){
+  return {
+    persona_id:$("invoicePersonaId").value.trim(),
+    producto_id:$("invoiceProductoId").value.trim(),
+    description:$("invoiceDescription").value.trim()||$("invoiceItemQuery").value.trim(),
+    quantity:invoiceNumber("invoiceQuantity",1),
+    unit_price:invoiceNumber("invoiceUnitPrice",0),
+    iva_pct:invoiceNumber("invoiceIva",15),
+    entity_id:"pcdoctor",document_type:"COT",dry_run:dryRun
+  };
+}
+async function previewInvoice(){
+  if(!$("invoicePersonaId").value.trim()){note("invoiceSearchError");return;}
+  setBusy(true);
+  try{
+    const data=await request("/api/live/invoice/draft",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(invoicePayload(true))});
+    invoicePreviewData=data;
+    const box=$("invoiceResult");box.hidden=false;
+    box.replaceChildren(
+      h("strong","",`${data.document_type} · ${data.entity_id}`),
+      h("div","",`Subtotal $${data.totals.subtotal.toFixed(2)} · IVA $${data.totals.iva.toFixed(2)} · Total $${data.totals.total.toFixed(2)}`),
+      h("div","",t("invoiceCotOnly"))
+    );
+    $("invoiceConfirm").checked=false;$("invoiceOutcome").hidden=true;
+  }catch(e){note(e.code&&strings[lang][e.code]?e.code:"invoicePreviewError");}
+  finally{setBusy(false);}
+}
+async function createInvoiceDraft(){
+  if(!invoicePreviewData){await previewInvoice();return;}
+  if(!$("invoiceConfirm").checked){note("invoiceConfirmLabel");return;}
+  setBusy(true);
+  try{
+    const data=await request("/api/live/invoice/draft",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({...invoicePayload(false),confirm:true})});
+    const box=$("invoiceResult");box.hidden=false;
+    box.replaceChildren(
+      h("strong","",t("invoiceCreated")),
+      h("div","",`${data.document_type} · ${data.document_number||data.document_id||""}`),
+      h("div","",`Total $${data.totals.total.toFixed(2)}`)
+    );
+    $("invoiceOutcome").hidden=false;
+  }catch(e){note(e.code&&strings[lang][e.code]?e.code:"invoiceCreateError");}
+  finally{setBusy(false);}
+}
+async function saveInvoiceOutcome(){
+  const before=invoiceNumber("invoiceBeforeMinutes",NaN),after=invoiceNumber("invoiceAfterMinutes",NaN);
+  if(!Number.isFinite(before)||!Number.isFinite(after)||before<0||after<0||before>10080||after>10080){
+    note("invoiceOutcomeInvalid");return;
+  }
+  setBusy(true);
+  try{
+    await request("/api/live/outcomes",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({
+      task_label:"Factura Contifico: "+($("invoiceDescription").value.trim()||"servicio"),
+      before_minutes:before,after_minutes:after,conversation_id:conversationId
+    })});
+    $("invoiceOutcome").replaceChildren(h("p","outcome-saved",t("invoiceOutcomeSaved")));
+    note("invoiceOutcomeSaved");
+  }catch(_){note("invoiceOutcomeError");}
+  finally{setBusy(false);}
+}
+function setupInvoice(){
+  $("invoiceBtn").addEventListener("click",()=>openInvoice(false));
+  $("invoiceToolBtn").addEventListener("click",()=>openInvoice(true));
+  $("invoiceClose").addEventListener("click",closeInvoice);
+  $("invoiceBackdrop").addEventListener("click",closeInvoice);
+  $("invoiceParse").addEventListener("click",parseInvoicePrompt);
+  $("invoiceSearch").addEventListener("click",searchInvoiceCandidates);
+  $("invoicePreview").addEventListener("click",previewInvoice);
+  $("invoiceCreate").addEventListener("click",createInvoiceDraft);
+  $("invoiceSaveOutcome").addEventListener("click",saveInvoiceOutcome);
+  $("invoiceCustomerSelect").addEventListener("change",()=>{$("invoicePersonaId").value=$("invoiceCustomerSelect").value;});
+  $("invoiceItemSelect").addEventListener("change",()=>{
+    const id=$("invoiceItemSelect").value;$("invoiceProductoId").value=id;
+    const item=invoiceCandidates.items.find(x=>x.producto_id===id);
+    if(item){if(!$("invoiceDescription").value)$("invoiceDescription").value=item.name||"";if(item.unit_price!=null&&(!$("invoiceUnitPrice").value||Number($("invoiceUnitPrice").value)===0))$("invoiceUnitPrice").value=item.unit_price;}
+  });
+  ["invoicePersonaId","invoiceProductoId","invoiceDescription","invoiceQuantity","invoiceUnitPrice","invoiceIva"].forEach(id=>{
+    $(id).addEventListener("input",()=>{invoicePreviewData=null;$("invoiceOutcome").hidden=true;});
+    $(id).addEventListener("change",()=>{invoicePreviewData=null;$("invoiceOutcome").hidden=true;});
+  });
+}
 function scrollLatest(el){
   const behavior=effectsPaused?"auto":"smooth";
   const conv=$("conversation");
@@ -682,6 +840,9 @@ async function run(event){
   event.preventDefault();
   const rawPrompt=$("prompt").value.trim();
   if((!rawPrompt&&!attachments.length)||busy||!ready||recording||accessLocked())return;
+  if(isInvoiceIntent(rawPrompt)&&identity.authenticated&&capabilities.mcp_inneros&&(identity.user||{}).mcp_allowed){
+    openInvoice(true);return;
+  }
   if(isNexusSelected()&&($("useMemory").checked||attachments.length)){note("private_context_requires_local_model");return;}
   const prompt=rawPrompt||t("defaultFilePrompt");
   const fileNames=attachments.map(item=>item.name);
@@ -837,7 +998,7 @@ $("logout").addEventListener("click",async()=>{
   }catch(_){}
 });
 async function boot(){
-  loadSettings();setupSceneMotion();setupParticles();setupFileUpload();setupSettings();
+  loadSettings();setupSceneMotion();setupParticles();setupFileUpload();setupSettings();setupInvoice();
   setLanguage();await setupSpeech();setBusy(false);
   try{
     const session=await request("/api/live/session");
