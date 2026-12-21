@@ -12,6 +12,7 @@ import sqlite3
 import time
 import urllib.error
 import urllib.request
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 PRIMARY = os.getenv("BROKER_PRIMARY_URL", "http://127.0.0.1:8253/mcp")
@@ -26,12 +27,18 @@ def _token(path: str) -> str:
 
 
 def _post(url: str, token: str, msg: dict, timeout: float = 20.0) -> dict:
-    headers = {"Content-Type": "application/json"}
+    headers = {"Content-Type": "application/json", "Accept": "application/json, text/event-stream", "User-Agent": "Mozilla/5.0"}
     if token:
         headers["Authorization"] = "Bearer " + token
     req = urllib.request.Request(url, data=json.dumps(msg).encode(), method="POST", headers=headers)
     with urllib.request.urlopen(req, timeout=timeout) as r:
-        return json.loads(r.read(2 * 1024 * 1024))
+        raw = r.read(2 * 1024 * 1024).decode("utf-8", "replace")
+        if "text/event-stream" in (r.headers.get("Content-Type") or ""):
+            for line in raw.splitlines():
+                if line.startswith("data: "):
+                    return json.loads(line[6:])
+            raise RuntimeError("empty_sse")
+        return json.loads(raw)
 
 
 def _metric(route: str, ok: bool) -> None:
@@ -69,3 +76,43 @@ def forward(msg: dict) -> dict:
     except Exception:
         _metric("fallback", False)
         raise
+
+
+CLIENT_TOKEN_FILE = os.getenv("BROKER_CLIENT_TOKEN_FILE", "/etc/inneros-continuity-mcp/token")
+BROKER_HOST = os.getenv("BROKER_HOST", "172.18.0.1")
+BROKER_PORT = int(os.getenv("BROKER_PORT", "8255"))
+
+
+class Handler(BaseHTTPRequestHandler):
+    server_version = "InnerOSMCPBroker/0.1"
+    def log_message(self, *a): return
+    def _send(self, code, obj):
+        b = json.dumps(obj, ensure_ascii=False).encode()
+        self.send_response(code); self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(b))); self.send_header("Cache-Control", "no-store"); self.end_headers(); self.wfile.write(b)
+    def do_POST(self):
+        if not self.path.rstrip("/").endswith("/mcp"):
+            return self._send(404, {"error": "not_found"})
+        expected = _token(CLIENT_TOKEN_FILE)
+        if not expected or self.headers.get("Authorization", "") != "Bearer " + expected:
+            return self._send(401, {"error": "unauthorized"})
+        try:
+            n = int(self.headers.get("Content-Length", "0"))
+            if n <= 0 or n > 1024 * 1024: raise ValueError("body")
+            msg = json.loads(self.rfile.read(n))
+            out = forward(msg)
+            if "id" not in msg:
+                return self._send(202, {"ok": True})
+            return self._send(200, out)
+        except RuntimeError as exc:
+            return self._send(503, {"jsonrpc": "2.0", "id": None, "error": {"code": -32000, "message": str(exc)}})
+        except Exception:
+            return self._send(400, {"error": "invalid_request"})
+
+
+def serve():
+    ThreadingHTTPServer((BROKER_HOST, BROKER_PORT), Handler).serve_forever()
+
+
+if __name__ == "__main__":
+    serve()
