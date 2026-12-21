@@ -50,6 +50,41 @@
   request/response y el snapshot reporta KB/MB externos acumulados. Las llamadas
   locales registran transferencia interna pero external bytes en cero.
 
+## Estado vigente v0.13 — COT seguro, IVA explícito y wrapper MCP (21 dic 2026)
+
+- **MCP wrapper corregido:** Ralfi llama `capability_invoke` con el
+  `capability_id` y `parameters`; no intenta llamar directamente una
+  capability como si fuera una herramienta MCP. Esto corrigió el
+  `ToolNotAllowedError` que impedía la búsqueda desde la UI.
+- **Tarifa IVA no inferida:** el modelo ya no define la tarifa. El formulario
+  arranca sin valor y exige que el operador la confirme; si Contifico devuelve
+  `porcentaje_iva` en el producto, se puede preseleccionar ese dato. El
+  formulario muestra opciones fiscales conocidas y bloquea **Preparar borrador**
+  hasta que haya tarifa explícita. La IA no preselecciona 12%/15% ni otra tarifa.
+- **FAC bloqueada en la UI/API:** el endpoint público de Ralfi solo acepta COT.
+  No permite que el navegador envíe `owner_approved` o `approved_by` para
+  saltarse el control. La emisión fiscal queda pendiente de un paso aparte con
+  autorización explícita y bandera del servidor.
+- **Cálculo del núcleo Contifico corregido en código local:** IVA se suma por
+  línea y por tarifa; 0% queda en base cero, las demás tarifas en base gravable.
+  La tarifa ausente, no finita o fuera de rango falla cerrada. Pruebas
+  específicas **4/4 OK**.
+- **Idempotencia y UX:** la acción de crear COT se mantiene deshabilitada hasta
+  que exista preview dry-run y el operador marque la confirmación. Un
+  idempotency key se crea por solicitud y se conserva en reintentos; cambiar
+  campos invalida preview y clave.
+- **Estado de publicación:** FlashOps commit `d83b3a9` está en GitHub; release
+  `v39` es el siguiente despliegue, pendiente de validación final. Core commit
+  local `23c1ba42` quedó en el repositorio privado de trabajo y sus dos módulos
+  corregidos están activos en Intel. Push a `main` fue rechazado porque GitHub
+  avanzó; no se hizo pull ni se sobrescribió trabajo concurrente.
+- **Prueba del producto:** FlashOps **148/148 tests OK** y Contifico core **4/4**
+  tests OK. No se creó una COT ni FAC real. La búsqueda de “PC Doctor” como
+  cliente destinatario devolvió 0; hay que indicar el cliente al que se factura.
+- **Transferencia:** los bytes medidos son request/response del proveedor de
+  inferencia (Nexus/Fireworks), no todo el egress de Vultr, Contifico o correo.
+  El snapshot no debe presentarse como medición de la red completa.
+
 ## Estado vigente v0.9 (20 diciembre 2026)
 
 - **Corte v0.9.4 / releases v23:** la interfaz abre en **inglés por defecto**

@@ -290,6 +290,7 @@ function setBusy(value){
   ["invoiceParse","invoiceSearch","invoicePreview","invoiceCreate","invoiceSaveOutcome"].forEach(id=>{
     if($(id))$(id).disabled=value;
   });
+  if($("invoiceCreate"))$("invoiceCreate").disabled=value||!invoicePreviewData||!$("invoiceConfirm").checked;
   $("projectCreate").disabled=value||!identity.authenticated;
   $("useMemory").disabled=value||!identity.authenticated||!((identity.user||{}).memory_allowed);
   $("useMcp").disabled=value||!identity.authenticated||!capabilities.mcp_inneros||!((identity.user||{}).mcp_allowed);
@@ -549,6 +550,7 @@ function fillInvoiceForm(data){
   $("invoiceCustomerSelect").replaceChildren(new Option(t("invoiceSelectCustomer"),""));
   $("invoiceItemSelect").replaceChildren(new Option(t("invoiceSelectItem"),""));
   $("invoiceConfirm").checked=false;$("invoiceResult").hidden=true;$("invoiceOutcome").hidden=true;
+  $("invoiceCreate").disabled=true;
   invoiceCandidates={customers:[],items:[]};invoicePreviewData=null;invoiceIdempotencyKey=null;
 }
 async function parseInvoicePrompt(){
@@ -632,7 +634,7 @@ async function previewInvoice(){
       h("div","",`Subtotal $${data.totals.subtotal.toFixed(2)} · IVA $${data.totals.iva.toFixed(2)} · Total $${data.totals.total.toFixed(2)}`),
       h("div","",t("invoiceCotOnly"))
     );
-    $("invoiceConfirm").checked=false;$("invoiceOutcome").hidden=true;
+    $("invoiceConfirm").checked=false;$("invoiceCreate").disabled=true;$("invoiceOutcome").hidden=true;
   }catch(e){note(e.code&&strings[lang][e.code]?e.code:"invoicePreviewError");}
   finally{setBusy(false);}
 }
@@ -688,9 +690,11 @@ function setupInvoice(){
       $("invoiceIva").value=[0,5,8,13,15].includes(Number(item.iva_pct))?String(Number(item.iva_pct)):"";
     }
   });
+  $("invoiceConfirm").addEventListener("change",()=>{$("invoiceCreate").disabled=busy||!invoicePreviewData||!$("invoiceConfirm").checked;});
   ["invoicePersonaId","invoiceProductoId","invoiceDescription","invoiceQuantity","invoiceUnitPrice","invoiceIva"].forEach(id=>{
-    $(id).addEventListener("input",()=>{invoicePreviewData=null;invoiceIdempotencyKey=null;$("invoiceOutcome").hidden=true;});
-    $(id).addEventListener("change",()=>{invoicePreviewData=null;invoiceIdempotencyKey=null;$("invoiceOutcome").hidden=true;});
+    const invalidate=()=>{invoicePreviewData=null;invoiceIdempotencyKey=null;$("invoiceCreate").disabled=true;$("invoiceOutcome").hidden=true;};
+    $(id).addEventListener("input",invalidate);
+    $(id).addEventListener("change",invalidate);
   });
 }
 function scrollLatest(el){
