@@ -41,22 +41,27 @@ def _post(url: str, token: str, msg: dict, timeout: float = 20.0) -> dict:
         return json.loads(raw)
 
 
-def _metric(route: str, ok: bool) -> None:
+def _metric(route: str, ok: bool, latency_ms: int = 0) -> None:
     STATE.parent.mkdir(parents=True, exist_ok=True)
     with sqlite3.connect(str(STATE)) as c:
-        c.execute("CREATE TABLE IF NOT EXISTS events(at TEXT,route TEXT,ok INTEGER)")
-        c.execute("INSERT INTO events VALUES(?,?,?)", (time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), route, int(ok)))
+        c.execute("CREATE TABLE IF NOT EXISTS events(at TEXT,route TEXT,ok INTEGER,latency_ms INTEGER NOT NULL DEFAULT 0)")
+        cols = {row[1] for row in c.execute("PRAGMA table_info(events)")}
+        if "latency_ms" not in cols:
+            c.execute("ALTER TABLE events ADD COLUMN latency_ms INTEGER NOT NULL DEFAULT 0")
+        c.execute("INSERT INTO events(at,route,ok,latency_ms) VALUES(?,?,?,?)",
+                  (time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), route, int(ok), int(latency_ms)))
 
 
 def forward(msg: dict) -> dict:
     """Try primary; on transport failure use cloud only for supported tools."""
     ptoken, ftoken = _token(PRIMARY_TOKEN_FILE), _token(FALLBACK_TOKEN_FILE)
+    started = time.monotonic()
     try:
         out = _post(PRIMARY, ptoken, msg)
-        _metric("primary", True)
+        _metric("primary", True, round((time.monotonic() - started) * 1000))
         return out
     except Exception:
-        _metric("primary", False)
+        _metric("primary", False, round((time.monotonic() - started) * 1000))
     method = msg.get("method")
     if method == "tools/call":
         name = str((msg.get("params") or {}).get("name") or "")
@@ -69,12 +74,13 @@ def forward(msg: dict) -> dict:
             raise
         except Exception as exc:
             raise RuntimeError("fallback_catalog_unavailable") from exc
+    started = time.monotonic()
     try:
         out = _post(FALLBACK, ftoken, msg)
-        _metric("fallback", True)
+        _metric("fallback", True, round((time.monotonic() - started) * 1000))
         return out
     except Exception:
-        _metric("fallback", False)
+        _metric("fallback", False, round((time.monotonic() - started) * 1000))
         raise
 
 
