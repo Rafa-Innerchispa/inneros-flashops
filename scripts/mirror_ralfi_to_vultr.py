@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import shlex
 import sqlite3
 import subprocess
 import tempfile
@@ -59,18 +60,19 @@ def main() -> int:
         td = Path(td)
         remote = ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=10", VULTR]
         code = "import sqlite3; s=sqlite3.connect('file:'+%r+'?mode=ro',uri=True); d=sqlite3.connect('/tmp/ralfi-standby-sync.sqlite3'); s.backup(d); d.close(); s.close()" % REMOTE_DB
-        if subprocess.run(remote + ["python3", "-c", code], check=False).returncode != 0:
+        if subprocess.run(remote + ["python3 -c " + shlex.quote(code)], check=False).returncode != 0:
             raise SystemExit("standby_backup_failed")
         standby = td / "standby.sqlite3"
         subprocess.run(["scp", "-q", VULTR + ":/tmp/ralfi-standby-sync.sqlite3", str(standby)], check=True)
-        subprocess.run(remote + ["rm", "-f", "/tmp/ralfi-standby-sync.sqlite3"], check=False)
+        subprocess.run(remote + ["rm -f /tmp/ralfi-standby-sync.sqlite3"], check=False)
         merged = merge_from_standby(PRIMARY, standby)
         upload = td / "primary.sqlite3"
         src = sqlite3.connect("file:" + str(PRIMARY) + "?mode=ro", uri=True); dst = sqlite3.connect(str(upload)); src.backup(dst); dst.close(); src.close()
         check = sqlite3.connect(str(upload)).execute("PRAGMA integrity_check").fetchone()[0]
         if check != "ok": raise SystemExit("primary_integrity_failed")
         subprocess.run(["scp", "-q", str(upload), VULTR + ":/tmp/ralfi-mirror.sqlite3"], check=True)
-        subprocess.run(remote + ["sh", "-c", "install -m 600 /tmp/ralfi-mirror.sqlite3 /var/lib/inneros-ralfi-cloud/tenants.sqlite3.new && mv -f /var/lib/inneros-ralfi-cloud/tenants.sqlite3.new /var/lib/inneros-ralfi-cloud/tenants.sqlite3 && rm -f /tmp/ralfi-mirror.sqlite3"], check=True)
+        remote_cmd = "install -m 600 /tmp/ralfi-mirror.sqlite3 /var/lib/inneros-ralfi-cloud/tenants.sqlite3.new && mv -f /var/lib/inneros-ralfi-cloud/tenants.sqlite3.new /var/lib/inneros-ralfi-cloud/tenants.sqlite3 && rm -f /tmp/ralfi-mirror.sqlite3"
+        subprocess.run(remote + ["sh -c " + shlex.quote(remote_cmd)], check=True)
         sha = hashlib.sha256(upload.read_bytes()).hexdigest(); size = upload.stat().st_size
         snap = {"ok": True, "at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "merged": merged, "bytes": size, "sha256": sha}
         STATUS.parent.mkdir(parents=True, exist_ok=True); STATUS.write_text(json.dumps(snap) + "\n", encoding="utf-8")
