@@ -69,6 +69,65 @@ class BillingWorkflowTests(unittest.TestCase):
         self.assertEqual(call.call_args.args[1], "capability_invoke")
         self.assertEqual(call.call_args.args[2]["capability_id"], "contifico.item.search.v1")
 
+    def test_create_customer_requires_explicit_confirmation(self):
+        with self.assertRaises(billing_workflow.BillingError) as exc:
+            billing_workflow.create_customer(
+                "owner-token",
+                razon_social="ACME S.A.",
+                tax_id="0992418575001",
+                tax_id_type="RUC",
+            )
+        self.assertEqual(exc.exception.code, "customer_confirmation_required")
+
+    def test_create_customer_validates_tax_id_before_mcp_write(self):
+        with mock.patch.object(mcp_jsonrpc, "call_tool") as call:
+            with self.assertRaises(billing_workflow.BillingError) as exc:
+                billing_workflow.create_customer(
+                    "owner-token",
+                    razon_social="ACME S.A.",
+                    tax_id="1234",
+                    tax_id_type="RUC",
+                    confirm=True,
+                )
+        self.assertEqual(exc.exception.code, "customer_tax_id_invalid")
+        call.assert_not_called()
+
+    def test_create_customer_uses_contifico_capability_and_returns_safe_fields(self):
+        provider = {
+            "ok": True,
+            "capability_id": "contifico.customer.create.v1",
+            "status": "COMPLETED",
+            "result": {
+                "ok": True,
+                "persona_id": "p-new",
+                "customer": {
+                    "id": "p-new",
+                    "razon_social": "ACME S.A.",
+                    "ruc": "0992418575001",
+                    "email": "admin@acme.test",
+                    "raw": {"pos": "SHOULD_NOT_RETURN"},
+                },
+            },
+        }
+        with mock.patch.object(mcp_jsonrpc, "call_tool", return_value=json.dumps(provider)) as call:
+            result = billing_workflow.create_customer(
+                "owner-token",
+                razon_social="  ACME   S.A. ",
+                tax_id="0992418575001",
+                tax_id_type="RUC",
+                email="admin@acme.test",
+                confirm=True,
+            )
+        self.assertEqual(call.call_args.args[1], "capability_invoke")
+        self.assertEqual(call.call_args.args[2]["capability_id"], "contifico.customer.create.v1")
+        args = call.call_args.args[2]["parameters"]
+        self.assertEqual(args["payload"]["ruc"], "0992418575001")
+        self.assertEqual(args["payload"]["razon_social"], "ACME S.A.")
+        self.assertFalse(args["allow_duplicate"])
+        self.assertEqual(result["customer"]["persona_id"], "p-new")
+        self.assertNotIn("raw", result["customer"])
+        self.assertNotIn("SHOULD_NOT_RETURN", json.dumps(result))
+
     def test_preview_cot_uses_dry_run_and_calculates_totals(self):
         provider = {
             "ok": True,

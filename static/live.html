@@ -136,6 +136,7 @@
   <div class="invoice-actions">
     <button id="invoiceParse" class="small-btn" type="button" data-t="invoiceParse">Interpretar dictado</button>
     <button id="invoiceSearch" class="small-btn" type="button" data-t="invoiceSearch">Buscar cliente y producto</button>
+    <button id="invoiceNewCustomerToggle" class="small-btn" type="button" data-t="invoiceNewCustomer">Nuevo cliente</button>
   </div>
   <div class="invoice-grid">
     <label for="invoiceCustomerQuery"><span data-t="invoiceCustomer">Cliente</span><input id="invoiceCustomerQuery" type="text" maxlength="200" autocomplete="off"></label>
@@ -152,6 +153,20 @@
     <label for="invoiceCustomerSelect"><span data-t="invoiceCustomer">Cliente</span><select id="invoiceCustomerSelect"></select></label>
     <label for="invoiceItemSelect"><span data-t="invoiceItem">Producto</span><select id="invoiceItemSelect"></select></label>
   </div>
+  <section id="invoiceCustomerCreate" class="invoice-customer-create" hidden aria-label="Crear cliente Contifico">
+    <h3 data-t="invoiceNewCustomerTitle">Alta de cliente en Contifico</h3>
+    <p class="settings-note" data-t="invoiceCustomerCreateHint">Confirma los datos fiscales con una fuente oficial antes de guardar. Se hará una comprobación de duplicados.</p>
+    <div class="invoice-grid">
+      <label for="invoiceNewCustomerName"><span data-t="invoiceLegalName">Razón social / nombre completo</span><input id="invoiceNewCustomerName" type="text" maxlength="300" autocomplete="name"></label>
+      <label for="invoiceNewCustomerIdType"><span data-t="invoiceTaxIdType">Tipo de identificación</span><select id="invoiceNewCustomerIdType"><option value="CEDULA" data-t="invoiceCedula">Cédula</option><option value="RUC">RUC</option></select></label>
+      <label for="invoiceNewCustomerTaxId"><span data-t="invoiceTaxId">Cédula / RUC</span><input id="invoiceNewCustomerTaxId" type="text" maxlength="13" inputmode="numeric" autocomplete="off"></label>
+      <label for="invoiceNewCustomerEmail"><span data-t="invoiceEmail">Correo</span><input id="invoiceNewCustomerEmail" type="email" maxlength="254" autocomplete="email"></label>
+      <label for="invoiceNewCustomerPhone"><span data-t="invoicePhone">Teléfono</span><input id="invoiceNewCustomerPhone" type="tel" maxlength="80" autocomplete="tel"></label>
+      <label for="invoiceNewCustomerAddress"><span data-t="invoiceAddress">Dirección</span><input id="invoiceNewCustomerAddress" type="text" maxlength="500" autocomplete="street-address"></label>
+    </div>
+    <label class="invoice-confirm"><input id="invoiceNewCustomerConfirm" type="checkbox"> <span data-t="invoiceNewCustomerConfirm">Confirmo que estos datos son correctos y autorizo crear el cliente en Contifico.</span></label>
+    <button id="invoiceNewCustomerCreate" class="small-btn primary" type="button" data-t="invoiceCreateCustomer" disabled>Crear cliente</button>
+  </section>
   <label class="invoice-confirm"><input id="invoiceConfirm" type="checkbox"> <span data-t="invoiceConfirmLabel">Confirmo que los datos son correctos</span></label>
   <div class="invoice-actions">
     <button id="invoicePreview" class="small-btn" type="button" data-t="invoicePreview">Preparar borrador</button>

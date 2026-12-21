@@ -1183,6 +1183,7 @@ class Handler(StaticHandler):
             "/api/live/outcomes",
             "/api/live/invoice/parse",
             "/api/live/invoice/customers",
+            "/api/live/invoice/customers/create",
             "/api/live/invoice/items",
             "/api/live/invoice/draft",
             "/api/admin/tenants",
@@ -1395,6 +1396,7 @@ class Handler(StaticHandler):
                 self.json(201, {"outcome": outcome})
                 return
             if path in ("/api/live/invoice/parse", "/api/live/invoice/customers",
+                        "/api/live/invoice/customers/create",
                         "/api/live/invoice/items", "/api/live/invoice/draft"):
                 if not is_production() or not identity:
                     raise Denied(404, "not_found")
@@ -1420,6 +1422,36 @@ class Handler(StaticHandler):
                     except billing_workflow.BillingError as exc:
                         raise Denied(400, exc.code) from exc
                     self.json(200, {"invoice": parsed})
+                    return
+                if path == "/api/live/invoice/customers/create":
+                    allowed_customer_fields = {
+                        "razon_social", "tax_id", "tax_id_type", "email",
+                        "direccion", "telefonos", "entity_id", "confirm",
+                    }
+                    if set(body) - allowed_customer_fields:
+                        raise Denied(400, "fields")
+                    if body.get("confirm") is not True:
+                        raise Denied(400, "customer_confirmation_required")
+                    entity_id = str(body.get("entity_id") or "pcdoctor").strip().lower()[:64]
+                    token = _mcp_token_for(profile)
+                    if not token:
+                        raise Denied(403, "mcp_login_required")
+                    self.server.manager.reserve_invoice(owner, ip)
+                    try:
+                        result = billing_workflow.create_customer(
+                            token,
+                            razon_social=str(body.get("razon_social") or ""),
+                            tax_id=str(body.get("tax_id") or ""),
+                            tax_id_type=str(body.get("tax_id_type") or ""),
+                            email=str(body.get("email") or ""),
+                            direccion=str(body.get("direccion") or ""),
+                            telefonos=str(body.get("telefonos") or ""),
+                            entity_id=entity_id,
+                            confirm=True,
+                        )
+                    except billing_workflow.BillingError as exc:
+                        raise Denied(400, exc.code) from exc
+                    self.json(201, result)
                     return
                 if path in ("/api/live/invoice/customers", "/api/live/invoice/items"):
                     if set(body) - {"query", "entity_id"}:

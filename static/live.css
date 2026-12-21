@@ -229,6 +229,10 @@ textarea::placeholder{color:#6b7e8a}
 .files-list{display:flex;flex-direction:column;gap:6px;max-height:170px;overflow-y:auto}
 .projects-panel{width:410px}
 .invoice-panel{width:440px}
+  .invoice-customer-create{margin:10px 0;padding:10px;border:1px solid rgba(141,240,209,.18);border-radius:14px;background:rgba(141,240,209,.035)}
+  .invoice-customer-create h3{margin:0 0 4px;color:#bff3e3;font-size:11px}
+  .invoice-customer-create .settings-note{margin:4px 0 8px}
+  .invoice-customer-create .invoice-grid{margin:6px 0}
 .invoice-actions{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
 .invoice-actions .small-btn{height:30px;border-color:rgba(141,240,209,.3);color:#bff3e3;background:rgba(141,240,209,.07)}
 .invoice-actions .small-btn.primary{color:#071015;background:linear-gradient(100deg,var(--mint),var(--cyan));border-color:transparent}

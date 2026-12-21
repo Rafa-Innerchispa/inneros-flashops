@@ -19,8 +19,11 @@
 3. Read-only customer and item searches run through the existing Contifico
    capabilities, using `capability_invoke`.
 4. If there is one customer/item candidate it can be selected; if there are
-   several the owner chooses. If a customer is not found, Ralfi does not create
-   one automatically.
+   several the owner chooses. If a customer is not found, an authenticated
+   operator can open **New customer**, enter legal name, RUC/ID and contact,
+   and explicitly confirm. The backend validates shape and calls the existing
+   `contifico.customer.create.v1` capability with duplicate checking. Ralfi
+   never creates a customer automatically from model output.
 5. The operator must confirm an IVA rate. If Contifico product metadata returns
    `porcentaje_iva`, it can be preselected; otherwise no rate is selected by
    default.
@@ -64,6 +67,9 @@
 
 ## Tests and release
 
-- FlashOps suite: 148 tests OK.
+- FlashOps suite: 152 tests OK.
 - Contifico math suite: 4 tests OK.
+- New customer create path: shape validation, explicit confirmation, duplicate
+  guard call and safe response are unit tested with mocked MCP results. No
+  customer write was made during verification.
 - Fiscal FAC remains blocked; no real invoice or COT created in verification.

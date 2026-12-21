@@ -460,6 +460,50 @@ class LiveHTTPTests(unittest.TestCase):
         self.assertEqual(code, 403)
         self.assertEqual(json.loads(raw)["error"], "fiscal_invoice_locked")
 
+    def test_create_invoice_customer_requires_confirmation_and_mcp_identity(self):
+        identity = FakeIdentity()
+        self.server.identity = identity
+        cookie = self.session()
+        identity.profiles[cookie.removeprefix("__Host-flashops_live=")] = {
+            "token": "PRIVATE_ACCESS_TOKEN",
+            "expires": time.time() + 600,
+            "user": {"name": "Rafael", "username": "rafagye", "tenant_id": "innerchispa",
+                     "role": "admin", "is_admin": True, "mcp_allowed": True},
+        }
+        headers = {"Cookie": cookie, "Content-Type": "application/json"}
+        customer = {
+            "razon_social": "Cliente de prueba",
+            "tax_id": "0999999999001",
+            "tax_id_type": "RUC",
+            "email": "test@example.test",
+            "direccion": "Guayaquil",
+            "telefonos": "",
+            "entity_id": "pcdoctor",
+        }
+        with mock.patch.object(live_app, "is_production", return_value=True), \
+             mock.patch.object(live_app, "_mcp_token_for", return_value="owner-token"), \
+             mock.patch.object(live_app.billing_workflow, "create_customer") as create_customer:
+            code, _, raw = self.req(
+                "/api/live/invoice/customers/create", "POST",
+                json.dumps({**customer, "confirm": False}), headers,
+            )
+            self.assertEqual(code, 400)
+            self.assertEqual(json.loads(raw)["error"], "customer_confirmation_required")
+            create_customer.assert_not_called()
+
+            result = {"ok": True, "entity_id": "pcdoctor",
+                      "customer": {"persona_id": "p-new", "razon_social": "Cliente de prueba",
+                                   "ruc": "0999999999001", "cedula": "", "email": "test@example.test"}}
+            create_customer.return_value = result
+            code, _, raw = self.req(
+                "/api/live/invoice/customers/create", "POST",
+                json.dumps({**customer, "confirm": True}), headers,
+            )
+        self.assertEqual(code, 201)
+        self.assertEqual(json.loads(raw)["customer"]["persona_id"], "p-new")
+        self.assertEqual(create_customer.call_args.kwargs["tax_id"], "0999999999001")
+        self.assertEqual(create_customer.call_args.kwargs["tax_id_type"], "RUC")
+
     def test_live_static_csp_and_archive_remain_available(self):
         for path in ("/", "/live.js", "/live.css", "/evidence"):
             code, headers, _ = self.req(path)

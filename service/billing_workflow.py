@@ -24,6 +24,14 @@ class BillingError(ValueError):
 VALID_DOCUMENT_TYPES = {"COT", "FAC"}
 VALID_IVA_PCTS = {0, 5, 8, 13, 15}
 ALLOWED_ENTITIES = {"pcdoctor"}
+SAFE_CUSTOMER_ERRORS = {
+    "duplicate_customer",
+    "razon_social_required",
+    "cedula_or_ruc_required",
+    "customer_confirmation_required",
+    "customer_tax_id_invalid",
+    "customer_email_invalid",
+}
 
 
 def _json_object(text: str) -> dict[str, Any] | None:
@@ -54,6 +62,9 @@ def _tool_json(token: str, name: str, arguments: dict[str, Any]) -> dict[str, An
         # capability_invoke wraps the real capability result.
         value = value["result"]
     if not isinstance(value, dict) or not value.get("ok"):
+        safe_error = str(value.get("error") or "") if isinstance(value, dict) else ""
+        if safe_error in SAFE_CUSTOMER_ERRORS:
+            raise BillingError(safe_error)
         raise BillingError("contifico_request_failed")
     return value
 
@@ -146,6 +157,75 @@ def search_customers(token: str, query: str, *, entity_id: str = "pcdoctor") -> 
             }
         )
     return {"ok": True, "entity_id": entity_id, "query": needle, "customers": candidates[:10]}
+
+
+def create_customer(
+    token: str,
+    *,
+    razon_social: str,
+    tax_id: str,
+    tax_id_type: str,
+    email: str = "",
+    direccion: str = "",
+    telefonos: str = "",
+    entity_id: str = "pcdoctor",
+    confirm: bool = False,
+) -> dict[str, Any]:
+    """Create a Contifico customer only after explicit operator confirmation.
+
+    Contifico's capability performs a duplicate check before POST. This
+    wrapper validates shape, strips fields to a strict allowlist and returns
+    only safe customer fields. It never retries an uncertain write.
+    """
+    entity = (entity_id or "pcdoctor").strip().lower()
+    if entity not in ALLOWED_ENTITIES:
+        raise BillingError("contifico_entity_not_allowed")
+    if confirm is not True:
+        raise BillingError("customer_confirmation_required")
+    name = " ".join(str(razon_social or "").split())[:300]
+    identifier = re.sub(r"\D", "", str(tax_id or ""))[:13]
+    id_type = str(tax_id_type or "").strip().upper()
+    email_value = str(email or "").strip()[:254]
+    address = " ".join(str(direccion or "").split())[:500]
+    phone = str(telefonos or "").strip()[:80]
+    if not name:
+        raise BillingError("razon_social_required")
+    if id_type not in {"RUC", "CEDULA"}:
+        raise BillingError("customer_tax_id_invalid")
+    if (id_type == "RUC" and len(identifier) != 13) or (id_type == "CEDULA" and len(identifier) != 10):
+        raise BillingError("customer_tax_id_invalid")
+    if email_value and not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", email_value):
+        raise BillingError("customer_email_invalid")
+    payload = {
+        "razon_social": name,
+        "ruc": identifier if id_type == "RUC" else "",
+        "cedula": identifier if id_type == "CEDULA" else "",
+        "email": email_value,
+        "direccion": address,
+        "telefonos": phone,
+        "tipo": "J" if id_type == "RUC" else "N",
+        "es_cliente": True,
+    }
+    out = _tool_json(
+        token,
+        "contifico.customer.create.v1",
+        {"payload": payload, "entity_id": entity, "allow_duplicate": False},
+    )
+    row = out.get("customer") if isinstance(out.get("customer"), dict) else {}
+    persona_id = str(out.get("persona_id") or row.get("id") or "")
+    if not persona_id:
+        raise BillingError("customer_create_incomplete")
+    return {
+        "ok": True,
+        "entity_id": entity,
+        "customer": {
+            "persona_id": persona_id,
+            "razon_social": str(row.get("razon_social") or name)[:300],
+            "ruc": str(row.get("ruc") or (identifier if id_type == "RUC" else ""))[:13],
+            "cedula": str(row.get("cedula") or (identifier if id_type == "CEDULA" else ""))[:10],
+            "email": str(row.get("email") or email_value)[:254],
+        },
+    }
 
 
 def search_items(token: str, query: str, *, entity_id: str = "pcdoctor") -> dict[str, Any]:
