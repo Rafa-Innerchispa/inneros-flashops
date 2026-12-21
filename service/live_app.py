@@ -903,7 +903,16 @@ class LiveManager:
                         uname,
                         "assistant",
                         str(result.get("text") or ""),
-                        meta={"model_id": model_id, "mcp": bool(result.get("mcp_tool_calls"))},
+                        meta={
+                            "model_id": model_id,
+                            "mcp": bool(result.get("mcp_tool_calls")),
+                            "mcp_tool_calls": len(result.get("mcp_tool_calls") or []),
+                            "latency_ms": int(result.get("latency_ms") or 0),
+                            "tokens_out": int(result.get("tokens_out") or 0),
+                            "provider_calls_cloud": int(result.get("provider_calls_cloud") or 0),
+                            "provider_spend_usd": float(result.get("provider_spend_usd") or 0),
+                            "route": str(result.get("route") or ""),
+                        },
                     )
                     self.tenants.touch_conversation(conversation_id, tid, uname)
         except Exception as exc:
