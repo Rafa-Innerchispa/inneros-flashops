@@ -35,6 +35,12 @@
   `contifico.customer.search.v1` y `contifico.item.search.v1`, sin exponer la
   API key de Contifico al navegador. Si hay un único candidato, se selecciona;
   si hay varios, el usuario elige en la lista.
+- **Alta de cliente:** un admin autenticado puede abrir **Nuevo cliente**,
+  registrar razón social/nombre, cédula o RUC y datos de contacto. Requiere
+  confirmación explícita; Contifico hace la comprobación de duplicados. No
+  se crea cliente automáticamente desde la respuesta del modelo. El backend
+  valida formato de ID/correo; el operador debe confirmar los datos fiscales
+  con una fuente oficial.
 - **Borrador seguro:** `contifico.invoice.draft.v1` con `dry_run=true` calcula
   y muestra subtotal, IVA y total. La creación real de **COT** exige marcar la
   confirmación explícita y usa idempotency key. El backend devuelve solo datos
@@ -73,14 +79,14 @@
   que exista preview dry-run y el operador marque la confirmación. Un
   idempotency key se crea por solicitud y se conserva en reintentos; cambiar
   campos invalida preview y clave.
-- **Estado de publicación:** FlashOps commit `d83b3a9` está en GitHub; release
-  `v39` es el siguiente despliegue, pendiente de validación final. Core commit
-  local `23c1ba42` quedó en el repositorio privado de trabajo y sus dos módulos
-  corregidos están activos en Intel. Push a `main` fue rechazado porque GitHub
-  avanzó; no se hizo pull ni se sobrescribió trabajo concurrente.
-- **Prueba del producto:** FlashOps **148/148 tests OK** y Contifico core **4/4**
-  tests OK. No se creó una COT ni FAC real. La búsqueda de “PC Doctor” como
-  cliente destinatario devolvió 0; hay que indicar el cliente al que se factura.
+- **Estado de publicación:** commit FlashOps `f263c3f` está en GitHub; release
+  producción `v40` activo en Intel (`inneros-ralfi-production`, puerto
+  `18793`). Se hizo backup SQLite con API de backup antes del despliegue.
+  El cambio no alteró datos ni creó clientes.
+- **Prueba del producto:** FlashOps **152/152 tests OK** y Contifico core **4/4**
+  tests OK. El POST de alta sin sesión fue rechazado con `401 login_required`.
+  La ruta autenticada requiere confirmación y llamada MCP con token server-side.
+  No se creó cliente, COT ni FAC real durante la verificación.
 - **Transferencia:** los bytes medidos son request/response del proveedor de
   inferencia (Nexus/Fireworks), no todo el egress de Vultr, Contifico o correo.
   El snapshot no debe presentarse como medición de la red completa.
