@@ -2,6 +2,28 @@
 
 **Jueces:** https://flashops.pcdoctor.ai/ · **Producción:** https://ralfi.pcdoctor.ai/
 
+## Estado vigente v0.10 (21 diciembre 2026)
+
+- **Medición de valor real:** después de una respuesta completada, la interfaz
+  de producción muestra una tarjeta opcional para que el usuario declare la
+  tarea, los minutos que le tomaba antes y los minutos que le toma ahora. No
+  bloquea la conversación, puede omitirse y aparece una vez por chat en la
+  sesión del navegador.
+- **Persistencia aislada:** `task_outcomes` guarda en SQLite solo
+  `tenant_id`, usuario, conversación, etiqueta acotada, minutos antes/después,
+  minutos ahorrados y fecha. No copia prompt, respuesta ni archivos.
+- **API acotada:** `POST /api/live/outcomes` existe solo en producción,
+  requiere sesión verificada, acepta campos estrictos, rechaza NaN/infinity y
+  rangos fuera de 0–10,080 minutos, valida que la conversión pertenezca al
+  usuario/tenant y aplica rate limit por minuto.
+- **KPIs de negocio:** el snapshot periodic agrega respuestas medidas,
+  número de mediciones, promedio antes/después, minutos y horas ahorradas,
+  porcentaje de mejora y base explícita “declarado por el usuario, no nómina”.
+  La estimación anterior de 4 min/interacción sigue etiquetada como estimación,
+  no como medición.
+- **Seguridad y pruebas:** la tarjeta no existe en la superficie pública de
+  jueces; suite completa **138 tests OK**, más `node --check`.
+
 ## Estado vigente v0.9 (20 diciembre 2026)
 
 - **Corte v0.9.4 / releases v23:** la interfaz abre en **inglés por defecto**

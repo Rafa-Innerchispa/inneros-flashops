@@ -71,6 +71,7 @@ const strings={
     roleAdmin:"Admin",roleEmployee:"Empleado",roleGuest:"Invitado",
     filesTitle:"Archivos disponibles",filesEmpty:"No hay archivos asignados en tu tenant.",useFile:"Usar",filesLoadError:"No se pudieron cargar los archivos.",
     privacyNote:"Asistente en desarrollo · Las respuestas no ejecutan cambios por sí solas. Tú mantienes el control.",readToggle:"Leer respuestas",detailsBtn:"Detalles ↗",avatarYou:"TÚ",avatarAssistant:"RA",judgeNote:"Demo pública · Nexus Auto y modelos locales",
+    outcomeTitle:"Mide el valor real de esta tarea",outcomeLabel:"Tarea o proceso",outcomeBefore:"Antes tardaba (min)",outcomeAfter:"Ahora tardo (min)",outcomeSave:"Guardar medición",outcomeSkip:"Omitir",outcomeSaved:"Guardado: {saved} min ahorrados ({percent}% más rápido).",outcomeInvalid:"Ingresa minutos entre 0 y 10080.",outcomeError:"No se pudo guardar la medición. Inténtalo de nuevo.",
     newChat:"Nueva conversación",personaEyebrow:"PERSONALIDAD ACTIVA",personaScopePublic:"PÚBLICA",personaScopeOwner:"FUNDADOR",
     personaBadgePublic:"Ralfi IA · voz directa, criterio de sistemas",personaBadgeOwner:"Ralfi IA · perfil fundador activo",
     personaDescPublic:"Voz curada: estratégica, directa, exigente con el detalle y centrada en evidencia.",
@@ -137,6 +138,7 @@ const strings={
     roleAdmin:"Admin",roleEmployee:"Employee",roleGuest:"Guest",
     filesTitle:"Available files",filesEmpty:"No files assigned in your tenant.",useFile:"Use",filesLoadError:"Could not load files.",
     privacyNote:"Assistant in development · Answers do not execute changes by themselves. You stay in control.",readToggle:"Read replies",detailsBtn:"Details ↗",avatarYou:"YOU",avatarAssistant:"RA",judgeNote:"Public demo · Nexus Auto and local models",
+    outcomeTitle:"Measure the real value of this task",outcomeLabel:"Task or process",outcomeBefore:"Before it took (min)",outcomeAfter:"Now it takes (min)",outcomeSave:"Save measurement",outcomeSkip:"Skip",outcomeSaved:"Saved: {saved} min saved ({percent}% faster).",outcomeInvalid:"Enter minutes between 0 and 10080.",outcomeError:"Could not save the measurement. Try again.",
     newChat:"New conversation",personaEyebrow:"ACTIVE PERSONALITY",personaScopePublic:"PUBLIC",personaScopeOwner:"FOUNDER",
     personaBadgePublic:"Ralfi IA · direct voice, systems judgment",personaBadgeOwner:"Ralfi IA · active founder profile",
     personaDescPublic:"Curated voice: strategic, direct, detail-demanding and evidence-centered.",
@@ -599,6 +601,72 @@ function completeAssistantCard(card,task){
   fillMeasurements(details.querySelector(".measurements"),result);
   details.querySelector(".trace-note").textContent=t("traceNote");
 }
+function outcomePromptKey(conversationId){
+  return "ralfi.outcome:"+(conversationId||"session");
+}
+function outcomeAlreadyPrompted(conversationId){
+  try{return !!sessionStorage.getItem(outcomePromptKey(conversationId));}catch(_){return false;}
+}
+function markOutcomePrompted(conversationId){
+  try{sessionStorage.setItem(outcomePromptKey(conversationId),"1");}catch(_){}
+}
+function showOutcomePrompt(card,sourcePrompt,conversationId){
+  if(!capabilities.persist_chats||!identity.authenticated)return;
+  if(outcomeAlreadyPrompted(conversationId))return;
+  const body=card.querySelector(".assistant-body");
+  const panel=h("section","outcome-card");
+  panel.setAttribute("aria-label",t("outcomeTitle"));
+  const title=h("h4","",t("outcomeTitle"));
+  const grid=h("div","outcome-grid");
+
+  const labelField=h("label");
+  labelField.append(h("span","",t("outcomeLabel")));
+  const labelInput=h("input");
+  labelInput.type="text";labelInput.maxLength=200;labelInput.value=sourcePrompt.slice(0,120);
+  labelField.append(labelInput);
+
+  const beforeField=h("label");
+  beforeField.append(h("span","",t("outcomeBefore")));
+  const beforeInput=h("input");
+  beforeInput.type="number";beforeInput.min="0";beforeInput.max="10080";beforeInput.step="1";beforeInput.placeholder="30";
+  beforeField.append(beforeInput);
+
+  const afterField=h("label");
+  afterField.append(h("span","",t("outcomeAfter")));
+  const afterInput=h("input");
+  afterInput.type="number";afterInput.min="0";afterInput.max="10080";afterInput.step="1";afterInput.placeholder="10";
+  afterField.append(afterInput);
+  grid.append(labelField,beforeField,afterField);
+
+  const actions=h("div","outcome-actions");
+  const error=h("p","outcome-error");error.hidden=true;
+  const save=h("button","",t("outcomeSave"));save.type="button";save.className="primary";
+  const skip=h("button","",t("outcomeSkip"));skip.type="button";
+  actions.append(save,skip);
+  panel.append(title,grid,error,actions);
+  body.querySelector("details.trace")?.before(panel);
+
+  const close=()=>{markOutcomePrompted(conversationId);panel.remove();};
+  skip.addEventListener("click",close);
+  save.addEventListener("click",async()=>{
+    const before=Number(beforeInput.value),after=Number(afterInput.value);
+    if(!Number.isFinite(before)||!Number.isFinite(after)||before<0||after<0||before>10080||after>10080){
+      error.hidden=false;error.textContent=t("outcomeInvalid");return;
+    }
+    save.disabled=true;skip.disabled=true;error.hidden=true;
+    try{
+      await request("/api/live/outcomes",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({
+        task_label:labelInput.value.trim()||sourcePrompt.slice(0,120),
+        before_minutes:before,after_minutes:after,conversation_id:conversationId
+      })});
+      const saved=Math.max(0,before-after),percent=before>0?Math.round(saved/before*100):0;
+      panel.replaceChildren(h("p","outcome-saved",t("outcomeSaved").replace("{saved}",saved.toFixed(2)).replace("{percent}",String(percent))));
+      markOutcomePrompted(conversationId);
+    }catch(_){
+      error.hidden=false;error.textContent=t("outcomeError");save.disabled=false;skip.disabled=false;
+    }
+  });
+}
 function showAssistantError(card,key){
   card.classList.remove("pending");card.querySelector(".thinking")?.remove();
   const body=card.querySelector(".assistant-body");
@@ -658,6 +726,7 @@ async function run(event){
     attachments=[];renderAttachments();$("prompt").value="";updateCount();
     updateContextInfo();status("completed");atom("completed");scrollLatest(pending);
     if(capabilities.persist_chats&&identity.authenticated){loadProjectData(false);}
+    showOutcomePrompt(pending,prompt,conversationId);
     if(autoVoice)await speakLocal(task.result.text,pending.querySelector("audio"),$("voiceNote"));
   }catch(e){
     const key=e.code&&strings[lang][e.code]?e.code:e.message==="tooLong"?"tooLong":"network";

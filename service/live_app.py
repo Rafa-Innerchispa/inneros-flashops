@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import ipaddress
 import json
+import math
 import os
 import secrets
 import sqlite3
@@ -678,6 +679,9 @@ class LiveManager:
     def reserve_file(self, owner, ip):
         self._reserve_window(owner, ip, "file", 20 if PRODUCTION else 5)
 
+    def reserve_outcome(self, owner, ip):
+        self._reserve_window(owner, ip, "outcome", 10)
+
     def store_file(self, owner, name, mime, extracted, *, tenant_id=None, uploaded_by=None):
         text = str(extracted.get("text") or "")[:12000]
         if self.tenants and tenant_id and uploaded_by:
@@ -1163,6 +1167,7 @@ class Handler(StaticHandler):
             "/api/live/files",
             "/api/live/conversations",
             "/api/live/projects",
+            "/api/live/outcomes",
             "/api/admin/tenants",
             "/api/admin/users",
             "/api/admin/files/assign",
@@ -1330,6 +1335,47 @@ class Handler(StaticHandler):
                 except ValueError as exc:
                     raise Denied(400, "project_not_found") from exc
                 self.json(201, conv)
+                return
+            if path == "/api/live/outcomes":
+                if not is_production() or not identity or not self.server.manager.tenants:
+                    raise Denied(404, "not_found")
+                if not profile:
+                    raise Denied(401, "session_required")
+                if not isinstance(body, dict) or set(body) - {
+                    "task_label", "before_minutes", "after_minutes", "conversation_id",
+                }:
+                    raise Denied(400, "fields")
+                label = str(body.get("task_label") or "").strip()
+                if not label or len(label) > 200:
+                    raise Denied(400, "task_label")
+                minutes = []
+                for key in ("before_minutes", "after_minutes"):
+                    value = body.get(key)
+                    if isinstance(value, bool) or not isinstance(value, (int, float)):
+                        raise Denied(400, "outcome_minutes")
+                    value = float(value)
+                    if not math.isfinite(value) or not (0 <= value <= 10080):
+                        raise Denied(400, "outcome_minutes")
+                    minutes.append(round(value, 2))
+                conversation_id = body.get("conversation_id")
+                if conversation_id is not None and (
+                    not isinstance(conversation_id, str) or len(conversation_id) > 64
+                ):
+                    raise Denied(400, "conversation_id")
+                self.server.manager.reserve_outcome(owner, ip)
+                user = profile["user"]
+                try:
+                    outcome = self.server.manager.tenants.record_outcome(
+                        user["tenant_id"], user["username"],
+                        task_label=label,
+                        before_minutes=minutes[0], after_minutes=minutes[1],
+                        conversation_id=conversation_id,
+                    )
+                except KeyError as exc:
+                    raise Denied(404, "conversation_not_found") from exc
+                except ValueError as exc:
+                    raise Denied(400, str(exc)) from exc
+                self.json(201, {"outcome": outcome})
                 return
             if not isinstance(body, dict) or set(body) - {
                 "prompt", "language", "with_memory", "with_mcp", "model", "history", "file_ids",

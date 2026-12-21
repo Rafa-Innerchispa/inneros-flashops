@@ -16,6 +16,7 @@ from service import auth
 from service import live_app
 from service.inneros_identity import InnerOSIdentity
 from service.showcase import LimitedServer
+from service.tenant_store import TenantStore
 
 
 def fake_infer(prompt, language, context="", model_id="auto", history=None,
@@ -357,6 +358,46 @@ class LiveHTTPTests(unittest.TestCase):
         self.assertEqual(code, 400)
         self.assertEqual(self.req("/api/live/tasks", "POST", None,
                                   {**headers, "Content-Length": "20000"})[0], 413)
+
+    def test_outcome_measurement_is_production_auth_and_tenant_scoped(self):
+        tenants = TenantStore(Path(self.temp.name) / "tenants.db")
+        tenants.ensure_tenant("thships", "ThShips", "company")
+        tenants.ensure_user("thships", "operador", role="employee")
+        conv = tenants.create_conversation("thships", "operador", "Facturación")
+        self.server.manager.tenants = tenants
+        identity = FakeIdentity()
+        self.server.identity = identity
+        cookie = self.session()
+        identity.profiles[cookie.removeprefix("__Host-flashops_live=")] = {
+            "token": "PRIVATE_ACCESS_TOKEN",
+            "expires": time.time() + 600,
+            "user": {"name": "Operador", "username": "operador", "tenant_id": "thships",
+                     "role": "employee", "is_admin": False},
+        }
+        headers = {"Cookie": cookie, "Content-Type": "application/json"}
+        body = json.dumps({
+            "task_label": "Factura Contifico",
+            "before_minutes": 18,
+            "after_minutes": 4.5,
+            "conversation_id": conv["id"],
+        })
+        with mock.patch.object(live_app, "is_production", return_value=True):
+            code, _, raw = self.req("/api/live/outcomes", "POST", body, headers)
+        self.assertEqual(code, 201)
+        outcome = json.loads(raw)["outcome"]
+        self.assertEqual(outcome["saved_minutes"], 13.5)
+        self.assertEqual(outcome["tenant_id"], "thships")
+
+        bad = {**json.loads(body), "conversation_id": conv["id"] + "-other"}
+        with mock.patch.object(live_app, "is_production", return_value=True):
+            code, _, raw = self.req("/api/live/outcomes", "POST", json.dumps(bad), headers)
+        self.assertEqual(code, 404)
+        self.assertEqual(json.loads(raw)["error"], "conversation_not_found")
+
+        bad_fields = {**json.loads(body), "prompt": "PRIVATE_PROMPT"}
+        with mock.patch.object(live_app, "is_production", return_value=True):
+            code, _, _ = self.req("/api/live/outcomes", "POST", json.dumps(bad_fields), headers)
+        self.assertEqual(code, 400)
 
     def test_live_static_csp_and_archive_remain_available(self):
         for path in ("/", "/live.js", "/live.css", "/evidence"):

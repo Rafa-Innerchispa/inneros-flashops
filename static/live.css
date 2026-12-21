@@ -121,6 +121,18 @@ h1 em{font-style:normal;background:linear-gradient(90deg,var(--mint),var(--cyan)
 .answer-actions{display:flex;gap:16px;margin-top:10px;flex-wrap:wrap}
 .answer-actions button{font-size:10px;color:#8ba5a5;padding:2px 0}
 .answer-actions button:hover{color:var(--mint)}
+.outcome-card{margin-top:14px;padding:13px;border:1px solid rgba(141,240,209,.18);border-radius:16px;background:linear-gradient(140deg,rgba(23,42,46,.88),rgba(17,26,32,.92) 58%,rgba(27,21,44,.86));box-shadow:0 14px 42px rgba(0,0,0,.22),inset 0 1px 0 rgba(255,255,255,.04)}
+.outcome-card h4{font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:#bdf4e4;margin-bottom:10px}
+.outcome-grid{display:grid;grid-template-columns:1.5fr .7fr .7fr;gap:8px}
+.outcome-card label{display:flex;flex-direction:column;gap:4px;font-size:8.5px;letter-spacing:.06em;text-transform:uppercase;color:#7f9aa2}
+.outcome-card input{width:100%;border:1px solid rgba(255,255,255,.11);border-radius:10px;background:rgba(5,12,15,.72);color:#e6efed;font-size:11px;padding:7px 8px;outline:0}
+.outcome-card input:focus{border-color:rgba(141,240,209,.45);box-shadow:0 0 0 3px rgba(141,240,209,.10)}
+.outcome-actions{display:flex;gap:8px;justify-content:flex-end;margin-top:10px}
+.outcome-actions button{border:1px solid rgba(141,240,209,.28);border-radius:999px;padding:6px 11px;font-size:9px;color:#bdf4e4;background:rgba(141,240,209,.05);cursor:pointer}
+.outcome-actions button.primary{color:#071015;background:linear-gradient(100deg,var(--mint),var(--cyan));border-color:transparent}
+.outcome-actions button:disabled{opacity:.5;cursor:default}
+.outcome-error,.outcome-saved{font-size:9.5px;color:#ffcf9a;margin-top:7px}
+.outcome-saved{color:#bdf4e4}
 .quota-login-link{display:inline-flex;margin-top:9px;padding:6px 11px;border:1px solid rgba(141,240,209,.32);border-radius:999px;color:#bdf4e4;background:rgba(141,240,209,.07);font-size:10px;letter-spacing:.02em}
 .quota-login-link:hover{color:#071015;background:linear-gradient(100deg,var(--mint),var(--cyan));border-color:transparent}
 .truncated{font-size:10px;color:#b3a184;margin-top:8px}
@@ -320,6 +332,8 @@ html.motion-paused .scene *,html.motion-paused .scene *:before,html.motion-pause
   .avatar{width:28px;height:28px;font-size:8px}
   .user-bubble{max-width:86%;padding:10px 12px}
   .response-text{font-size:13.5px}
+  .outcome-grid{grid-template-columns:1fr 1fr}
+  .outcome-grid label:first-child{grid-column:1 / -1}
   .settings-panel{right:8px;top:60px;width:calc(100vw - 16px)}
   body.chat-active main{height:calc(100dvh - 52px)}
   body.chat-active .hero{flex-basis:128px;height:128px}

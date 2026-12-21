@@ -29,6 +29,16 @@ class SurfaceTests(unittest.TestCase):
         self.assertIn('localStorage.getItem("ralfi.lang")', js)
         self.assertIn('localStorage.setItem("ralfi.lang",lang)', js)
 
+    def test_live_workspace_has_optional_real_outcome_measurement(self):
+        root = Path(__file__).resolve().parents[1]
+        js = (root / "static" / "live.js").read_text(encoding="utf-8")
+        css = (root / "static" / "live.css").read_text(encoding="utf-8")
+        self.assertIn('"/api/live/outcomes"', js)
+        self.assertIn("outcomeAlreadyPrompted(conversationId)", js)
+        self.assertIn("showOutcomePrompt(pending,prompt,conversationId)", js)
+        self.assertIn("outcomeTitle", js)
+        self.assertIn(".outcome-card", css)
+
 
 class TenantStoreTests(unittest.TestCase):
     def test_conversation_roundtrip(self):
@@ -41,6 +51,37 @@ class TenantStoreTests(unittest.TestCase):
             msgs = store.get_messages(conv["id"], "user_admin", "admin")
             self.assertEqual(len(msgs), 2)
             self.assertEqual(msgs[0]["content"], "hola")
+
+    def test_user_reported_outcome_is_tenant_scoped_and_validated(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            store = TenantStore(Path(tmp) / "t.db")
+            store.ensure_tenant("thships", "ThShips", "company")
+            store.ensure_user("thships", "operador", role="employee")
+            store.ensure_user("other", "otro", role="employee")
+            conv = store.create_conversation("thships", "operador", "Facturas")
+            saved = store.record_outcome(
+                "thships", "operador", task_label="Factura Contifico manual",
+                before_minutes=18, after_minutes=4.5, conversation_id=conv["id"],
+            )
+            self.assertEqual(saved["saved_minutes"], 13.5)
+            self.assertEqual(saved["task_label"], "Factura Contifico manual")
+            with self.assertRaises(KeyError):
+                store.record_outcome(
+                    "thships", "operador", task_label="Ajeno",
+                    before_minutes=10, after_minutes=2, conversation_id=conv["id"] + "-x",
+                )
+            with self.assertRaises(ValueError):
+                store.record_outcome(
+                    "thships", "operador", task_label="", before_minutes=10, after_minutes=2,
+                )
+            with self.assertRaises(ValueError):
+                store.record_outcome(
+                    "thships", "operador", task_label="Rango", before_minutes=20000, after_minutes=2,
+                )
+            with self.assertRaises(ValueError):
+                store.record_outcome(
+                    "other", "missing", task_label="No existe", before_minutes=10, after_minutes=2,
+                )
 
     def test_admin_employee_guest_roles_and_assigned_files(self):
         env = {

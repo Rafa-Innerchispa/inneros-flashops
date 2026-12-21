@@ -31,11 +31,20 @@ Nexus. Las reglas existentes de `private_context_requires_local_model` se conser
 
 ## Estado de despliegue
 
-- Release activo de producción: `releases/v22`.
-- Rollback: `releases/v20`.
-- `current` apunta a `releases/v22`; servicio de producción activo y sano.
+- Release activo de producción: `releases/v36` (21 dic 2026).
+- Rollback: `releases/v35`.
+- `current` apunta a `releases/v36`; el despliegue es inmutable y la base de
+  datos solo recibe la tabla nueva `task_outcomes` al iniciar.
 - La migración creó `tenant_entitlements` sin alterar los tenants existentes.
-- Pruebas locales: 120 OK.
+- Pruebas locales: 138 OK.
+
+## Medición de valor por tenant
+
+`task_outcomes` permite diferenciar una estimación conservadora de una
+medición declarada por el usuario. Cada registro está aislado por tenant y
+usuario, puede asociarse a una conversación propia y guarda solo la etiqueta
+de tarea y los minutos antes/después. El snapshot de KPIs agrega los valores
+sin exponer textos de conversación.
 
 ## Pendiente para vender acceso Second Brain
 

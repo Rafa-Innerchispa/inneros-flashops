@@ -104,6 +104,21 @@ CREATE TABLE IF NOT EXISTS tenant_entitlements (
 );
 CREATE INDEX IF NOT EXISTS idx_entitlements_external_ref
   ON tenant_entitlements(external_ref);
+CREATE TABLE IF NOT EXISTS task_outcomes (
+  id TEXT PRIMARY KEY,
+  tenant_id TEXT NOT NULL,
+  username TEXT NOT NULL,
+  conversation_id TEXT,
+  task_label TEXT NOT NULL,
+  before_minutes REAL NOT NULL,
+  after_minutes REAL NOT NULL,
+  saved_minutes REAL NOT NULL,
+  created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_outcomes_tenant_created
+  ON task_outcomes(tenant_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_outcomes_conversation
+  ON task_outcomes(conversation_id);
 """
 
 ROLES = {"admin", "tenant_admin", "employee", "installer", "guest"}
@@ -871,3 +886,68 @@ class TenantStore:
                 )
             conn.commit()
         return cleaned
+
+    def record_outcome(
+        self,
+        tenant_id: str,
+        username: str,
+        *,
+        task_label: str,
+        before_minutes: float,
+        after_minutes: float,
+        conversation_id: str | None = None,
+    ) -> dict[str, Any]:
+        """Store one user-reported before/after task measurement.
+
+        The label and minutes are intentionally bounded. No prompt, response or
+        file content is copied here; those remain in their existing tenant tables.
+        """
+        tenant_id = (tenant_id or "").strip()[:64]
+        username = (username or "").strip().lower()[:128]
+        label = " ".join((task_label or "").strip().split())[:200]
+        if not tenant_id or not username or not label:
+            raise ValueError("outcome_fields")
+        if not self.get_user(tenant_id, username):
+            raise ValueError("user_not_found")
+        try:
+            before = round(float(before_minutes), 2)
+            after = round(float(after_minutes), 2)
+        except (TypeError, ValueError, OverflowError) as exc:
+            raise ValueError("outcome_minutes") from exc
+        if not (0 <= before <= 10080 and 0 <= after <= 10080):
+            raise ValueError("outcome_minutes")
+        conversation_id = (conversation_id or "").strip() or None
+        if conversation_id is not None and len(conversation_id) > 64:
+            raise ValueError("conversation_id")
+        outcome_id = "kpi_" + secrets.token_urlsafe(16)
+        saved = round(before - after, 2)
+        now = _utc()
+        with closing(sqlite3.connect(str(self.path), timeout=5)) as conn:
+            if conversation_id:
+                ok = conn.execute(
+                    """SELECT 1 FROM conversations
+                       WHERE id=? AND tenant_id=? AND username=?""",
+                    (conversation_id, tenant_id, username),
+                ).fetchone()
+                if not ok:
+                    raise KeyError("conversation_not_found")
+            conn.execute(
+                """INSERT INTO task_outcomes
+                   (id, tenant_id, username, conversation_id, task_label,
+                    before_minutes, after_minutes, saved_minutes, created_at)
+                   VALUES (?,?,?,?,?,?,?,?,?)""",
+                (outcome_id, tenant_id, username, conversation_id, label,
+                 before, after, saved, now),
+            )
+            conn.commit()
+        return {
+            "id": outcome_id,
+            "tenant_id": tenant_id,
+            "username": username,
+            "conversation_id": conversation_id,
+            "task_label": label,
+            "before_minutes": before,
+            "after_minutes": after,
+            "saved_minutes": saved,
+            "created_at": now,
+        }
