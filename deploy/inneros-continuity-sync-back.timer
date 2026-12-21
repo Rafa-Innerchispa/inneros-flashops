@@ -1,0 +1,7 @@
+[Unit]
+Description=Periodic cloud continuity back-sync
+[Timer]
+OnCalendar=*-*-* *:02/5:00 UTC
+Persistent=true
+[Install]
+WantedBy=timers.target

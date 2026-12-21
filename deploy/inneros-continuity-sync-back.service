@@ -1,0 +1,14 @@
+[Unit]
+Description=Pull cloud continuity tasks/messages into local durable archive
+After=network-online.target
+Wants=network-online.target
+[Service]
+Type=oneshot
+WorkingDirectory=%h/.local/share/inneros-ralfi-production/current
+Environment=PYTHONPATH=%h/.local/share/inneros-ralfi-production/current
+ExecStart=/usr/bin/python3 scripts/sync_cloud_continuity_back.py
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectHome=read-only
+ReadWritePaths=%h/.local/state/inneros-continuity-local %h/.local/state/inneros-kpis
